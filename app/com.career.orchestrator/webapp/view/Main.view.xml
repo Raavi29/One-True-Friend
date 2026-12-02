@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mvc:View
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    controllerName="com.career.orchestrator.controller.Main">
+    <Page title="{i18n>appTitle}">
+        <content>
+            <VBox class="sapUiLargeMargin" alignItems="Start">
+                <Title text="{i18n>appTitle}" level="H2" class="sapUiSmallMarginBottom" />
+                <Text text="{i18n>appDescription}" class="sapUiMediumMarginBottom" />
+                <Button text="{i18n>runOrchestration}" type="Emphasized"
+                    icon="sap-icon://process"
+                    press=".onNavToCareerOrchestrator" class="sapUiTinyMarginBottom" />
+                <Button text="Employer Dashboard" icon="sap-icon://business-objects-experience"
+                    press=".onNavToEmployerDashboard" />
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

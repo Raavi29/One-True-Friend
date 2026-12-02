@@ -1,0 +1,43 @@
+{
+	"name": "One_True_Friend_Win",
+	"version": "1.0.0",
+	"dependencies": {
+		"@cap-js/hana": "^2",
+		"@sap/cds": "^9",
+		"@sap/xssec": "^4"
+	},
+	"devDependencies": {
+		"@cap-js/sqlite": "^2.4",
+		"cds-plugin-ui5": "^0.17.4",
+		"@sap/dev-cap-tools": "^1.31.0"
+	},
+	"scripts": {
+		"start": "cds-serve",
+		"watch-skills-discovery-agent": "cds watch --open skillsdiscoveryagent/index.html?sap-ui-xx-viewCache=false --livereload false",
+		"watch-learning-pathway-experience": "cds watch --open learningpathwayexperience/index.html?sap-ui-xx-viewCache=false --livereload false",
+		"watch-employer-readiness-bias-audit": "cds watch --open employerreadinessbiasaudit/index.html?sap-ui-xx-viewCache=false --livereload false",
+		"watch-surveyor-dashboard": "cds watch --open surveyordashboard/index.html?sap-ui-xx-viewCache=false --livereload false",
+		"watch-workforce-intelligence-dashboard": "cds watch --open workforceintelligencedashboard/index.html?sap-ui-xx-viewCache=false --livereload false",
+		"watch-workforce-intelligence-dashboard-1": "cds watch --open workforceintelligencedashboard1/index.html?sap-ui-xx-viewCache=false --livereload false"
+	},
+	"private": true,
+	"cds": {
+		"requires": {
+			"[production]": {
+				"auth": "xsuaa"
+			}
+		}
+	},
+	"workspaces": [
+		"app/*"
+	],
+	"sapux": [
+		"app/skills-discovery-agent",
+		"app/learning-pathway-experience",
+		"app/employer-readiness-bias-audit",
+		"app/surveyor-dashboard",
+		"app/workforce-intelligence-dashboard",
+		"app/workforce-intelligence-dashboard-1",
+		"app/workforce-intelligence-dashboard-1"
+	]
+}

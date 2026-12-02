@@ -1,0 +1,1 @@
+using one_True_Friend_WinSrv as service from '../../srv/service';

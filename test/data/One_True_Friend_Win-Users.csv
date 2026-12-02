@@ -1,0 +1,6 @@
+ID;usersID;name;email;role;roles1_ID;createdAt;createdBy;modifiedAt;modifiedBy
+9a3629fc-9043-4cf5-a39c-42391bf4f64a;user-001;Alice Johnson;alice.johnson@example.com;Job Seeker;role-002;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+a581c188-25c3-4e6e-b154-f25c711c74ff;user-002;Bob Smith;bob.smith@example.com;Job Seeker;role-002;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+c96fa724-8d09-4ef3-8033-08d7903b8164;user-003;Carol Williams;carol.williams@example.com;Employer;role-003;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+b2091557-9655-4279-8353-4707b8567559;user-004;David Brown;david.brown@example.com;Reviewer;role-004;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+f422d91f-d584-4c90-aecb-71875a1869cb;user-005;Eva Green;eva.green@example.com;Surveyor;role-005;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin

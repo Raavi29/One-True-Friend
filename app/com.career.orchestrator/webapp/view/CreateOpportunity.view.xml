@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mvc:View
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    controllerName="com.career.orchestrator.controller.CreateOpportunity">
+    <Page showNavButton="true" navButtonPress="onNavBack" title="Create Opportunity">
+        <content>
+            <VBox class="sapUiSmallMargin">
+                <Label text="Opportunity Title" labelFor="opportunityTitle" />
+                <Input id="opportunityTitle" value="{opportunity>/title}" />
+
+                <Label text="Description" labelFor="description" />
+                <TextArea id="description" value="{opportunity>/description}" rows="4" />
+
+                <Label text="Required Skills" labelFor="requiredSkills" />
+                <Input id="requiredSkills" value="{opportunity>/requiredSkills}" />
+
+                <Label text="Required Proficiency" labelFor="requiredProficiency" />
+                <Input id="requiredProficiency" value="{opportunity>/requiredProficiency}" />
+
+                <Label text="Quantity/Capacity" labelFor="quantity" />
+                <Input id="quantity" value="{opportunity>/quantity}" type="Number" />
+
+                <Label text="Location" labelFor="location" />
+                <Input id="location" value="{opportunity>/location}" />
+
+                <Label text="Deadline" labelFor="deadline" />
+                <DatePicker id="deadline" value="{opportunity>/deadline}" />
+
+                <Label text="Availability Requirements" labelFor="availabilityRequirements" />
+                <Input id="availabilityRequirements" value="{opportunity>/availabilityRequirements}" />
+
+                <Label text="Work Conditions" labelFor="workConditions" />
+                <TextArea id="workConditions" value="{opportunity>/workConditions}" rows="3" />
+
+                <Label text="Payment Information" labelFor="paymentInformation" />
+                <Input id="paymentInformation" value="{opportunity>/paymentInformation}" />
+
+                <Button text="Analyze & Find Talent" press="onAnalyzeAndFindTalent" type="Emphasized" />
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

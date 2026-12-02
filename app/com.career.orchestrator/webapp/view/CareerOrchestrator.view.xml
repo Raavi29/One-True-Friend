@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mvc:View
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    xmlns:l="sap.ui.layout"
+    xmlns:f="sap.ui.layout.form"
+    controllerName="com.career.orchestrator.controller.CareerOrchestrator">
+    <Page showNavButton="true" navButtonPress=".onNavBack" title="{i18n>orchestratorTitle}">
+        <content>
+            <VBox class="sapUiSmallMargin">
+
+                <!-- ── Orchestration launcher ─────────────────────────── -->
+                <Panel headerText="{i18n>launchOrchestration}" expandable="true" expanded="true">
+                    <f:SimpleForm editable="true" layout="ResponsiveGridLayout"
+                        labelSpanXL="3" labelSpanL="3" labelSpanM="3" labelSpanS="12"
+                        adjustLabelSpan="false"
+                        emptySpanXL="4" emptySpanL="4" emptySpanM="4" emptySpanS="0"
+                        columnsXL="1" columnsL="1" columnsM="1">
+                        <Label text="{i18n>workerLabel}" required="true" />
+                        <ComboBox
+                            id="workerSelect"
+                            selectedKey="{orchestration>/workerID}"
+                            items="{path: '/WorkerProfiles', parameters: {$expand: 'user'}}"
+                            placeholder="{i18n>workerPlaceholder}">
+                            <core:Item key="{ID}" text="{= ${user/name} || ${workerProfilesID}} — {status}" />
+                        </ComboBox>
+
+                        <Label text="{i18n>jobLabel}" />
+                        <ComboBox
+                            id="jobSelect"
+                            selectedKey="{orchestration>/jobID}"
+                            items="{/Jobs}"
+                            placeholder="{i18n>jobPlaceholder}">
+                            <core:Item key="{ID}" text="{title} ({status})" />
+                        </ComboBox>
+
+                        <Label text="" />
+                        <HBox>
+                            <Button
+                                text="{i18n>runOrchestration}"
+                                type="Emphasized"
+                                icon="sap-icon://play"
+                                press=".onRunOrchestration"
+                                enabled="{= !${orchestration>/running} }"
+                                class="sapUiTinyMarginEnd" />
+                            <Button
+                                text="{i18n>refreshStatus}"
+                                icon="sap-icon://refresh"
+                                press=".onRefreshStatus"
+                                enabled="{= !!${orchestration>/orchestrationID} }" />
+                        </HBox>
+                    </f:SimpleForm>
+                </Panel>
+
+                <!-- ── Orchestration header ───────────────────────────── -->
+                <Panel headerText="{i18n>orchestrationStatus}" expandable="true" expanded="true"
+                       visible="{= !!${orchestration>/orchestrationID} }">
+                    <HBox class="sapUiSmallMargin" wrap="Wrap">
+                        <ObjectStatus title="{i18n>runId}" text="{orchestration>/orchestrationID}" class="sapUiMediumMarginEnd" />
+                        <ObjectStatus title="{i18n>overallStatus}"
+                            text="{orchestration>/status}"
+                            state="{= ${orchestration>/status} === 'completed' ? 'Success' : ${orchestration>/status} === 'failed' ? 'Error' : ${orchestration>/status} === 'review-needed' ? 'Warning' : 'Information' }"
+                            class="sapUiMediumMarginEnd" />
+                        <ObjectStatus title="{i18n>currentAgent}" text="{orchestration>/currentAgent}" class="sapUiMediumMarginEnd" />
+                        <ObjectStatus title="{i18n>startedAt}" text="{orchestration>/startedAt}" class="sapUiMediumMarginEnd" />
+                        <ObjectStatus title="{i18n>completedAt}" text="{orchestration>/completedAt}" />
+                    </HBox>
+                    <ProgressIndicator
+                        percentValue="{orchestration>/progressPercent}"
+                        displayValue="{orchestration>/progressLabel}"
+                        showValue="true"
+                        state="{= ${orchestration>/status} === 'failed' ? 'Error' : ${orchestration>/status} === 'review-needed' ? 'Warning' : 'Success' }"
+                        class="sapUiSmallMargin" />
+                </Panel>
+
+                <!-- ── Agent execution table ──────────────────────────── -->
+                <Panel headerText="{i18n>agentExecutions}" expandable="true" expanded="true"
+                       visible="{= !!${orchestration>/orchestrationID} }">
+                    <Table id="agentRunsTable" items="{orchestration>/agentRuns}" mode="SingleSelectMaster" selectionChange=".onAgentSelected">
+                        <columns>
+                            <Column><Text text="{i18n>colAgent}" /></Column>
+                            <Column><Text text="{i18n>colStatus}" /></Column>
+                            <Column hAlign="End"><Text text="{i18n>colConfidence}" /></Column>
+                            <Column><Text text="{i18n>colFlags}" /></Column>
+                            <Column><Text text="{i18n>colReview}" /></Column>
+                            <Column><Text text="{i18n>colSummary}" /></Column>
+                            <Column><Text text="{i18n>colTimestamp}" /></Column>
+                        </columns>
+                        <items>
+                            <ColumnListItem>
+                                <cells>
+                                    <ObjectIdentifier title="{orchestration>agentName}" text="{orchestration>ID}" />
+                                    <ObjectStatus
+                                        text="{orchestration>status}"
+                                        state="{= ${orchestration>status} === 'completed' ? 'Success' : ${orchestration>status} === 'failed' ? 'Error' : ${orchestration>status} === 'running' ? 'Information' : 'None' }"
+                                        icon="{= ${orchestration>status} === 'completed' ? 'sap-icon://accept' : ${orchestration>status} === 'failed' ? 'sap-icon://error' : ${orchestration>status} === 'running' ? 'sap-icon://pending' : 'sap-icon://circle-task-2' }" />
+                                    <ProgressIndicator
+                                        percentValue="{orchestration>confidence}"
+                                        displayValue="{= ${orchestration>confidence} + '%' }"
+                                        showValue="true"
+                                        state="{= ${orchestration>confidence} >= 70 ? 'Success' : ${orchestration>confidence} >= 40 ? 'Warning' : 'Error' }"
+                                        width="9rem" />
+                                    <Text text="{orchestration>flags}" />
+                                    <ObjectStatus
+                                        text="{= ${orchestration>requiresHumanReview} ? ${i18n>reviewRequired} : ${i18n>reviewNone} }"
+                                        state="{= ${orchestration>requiresHumanReview} ? 'Warning' : 'None' }"
+                                        icon="{= ${orchestration>requiresHumanReview} ? 'sap-icon://alert' : 'sap-icon://accept' }" />
+                                    <Text text="{orchestration>resultSummary}" wrapping="true" />
+                                    <Text text="{orchestration>completedAt}" />
+                                </cells>
+                            </ColumnListItem>
+                        </items>
+                    </Table>
+                </Panel>
+
+                <!-- ── Agent output detail ────────────────────────────── -->
+                <Panel headerText="{i18n>agentDetail}" expandable="true" expanded="true"
+                       visible="{= !!${orchestration>/selectedAgent} }">
+                    <VBox class="sapUiSmallMargin">
+                        <Label text="{i18n>selectedAgentLabel}" />
+                        <Title text="{orchestration>/selectedAgent/agentName}" level="H4" />
+                        <Text text="{orchestration>/selectedAgent/resultSummary}" class="sapUiSmallMarginTop" />
+                        <Label text="{i18n>humanReviewNote}" class="sapUiSmallMarginTop"
+                               visible="{= !!${orchestration>/selectedAgent/humanReviewNote} }" />
+                        <MessageStrip
+                            text="{orchestration>/selectedAgent/humanReviewNote}"
+                            type="Warning"
+                            showIcon="true"
+                            visible="{= !!${orchestration>/selectedAgent/humanReviewNote} }" />
+                        <Label text="{i18n>outputData}" class="sapUiSmallMarginTop" />
+                        <TextArea
+                            value="{orchestration>/selectedAgent/outputDataPretty}"
+                            editable="false"
+                            rows="12"
+                            width="100%"
+                            growing="false" />
+                    </VBox>
+                </Panel>
+
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

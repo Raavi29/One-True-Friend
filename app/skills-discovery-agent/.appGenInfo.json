@@ -1,0 +1,28 @@
+{
+  "generationParameters": {
+    "generationDate": "Tue Sep 01 2026 10:14:25 GMT+0000 (Coordinated Universal Time)",
+    "generatorPlatform": "CLI",
+    "serviceType": "Local CAP",
+    "metadataFilename": "",
+    "serviceUrl": "http://localhost:4004/service/one_True_Friend_Win/",
+    "appName": "skills-discovery-agent",
+    "appTitle": "Skills Discovery Agent",
+    "appDescription": "Manage and update worker skills with AI-assisted discovery and evidence tracking",
+    "appNamespace": "",
+    "ui5Theme": "sap_horizon",
+    "ui5Version": "1.136.0",
+    "enableEslint": true,
+    "enableTypeScript": false,
+    "showMockDataInfo": false,
+    "generatorVersion": "1.31.1",
+    "template": "Form Entry Object Page V4",
+    "generatorName": "SAP Fiori Application Generator",
+    "entityRelatedConfig": [
+      {
+        "type": "Main Entity",
+        "value": "WorkerProfiles"
+      }
+    ],
+    "launchText": "To launch the generated app, start your CAP project:  and navigate to the following location in your browser:\n\nhttp://localhost:4004/skills-discovery-agent/webapp/index.html"
+  }
+}

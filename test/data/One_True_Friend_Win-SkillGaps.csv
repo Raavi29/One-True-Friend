@@ -1,0 +1,6 @@
+ID;skillGapsID;gapDescription;worker_ID;createdAt;createdBy;modifiedAt;modifiedBy
+9a3629fc-9043-4cf5-a39c-42391bf4f64a;gap-001;Need basic programming skills;worker-001;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+a581c188-25c3-4e6e-b154-f25c711c74ff;gap-002;Need advanced design skills;worker-002;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+c96fa724-8d09-4ef3-8033-08d7903b8164;gap-003;Need healthcare certification;worker-003;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+b2091557-9655-4279-8353-4707b8567559;gap-004;Need logistics management training;worker-004;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+f422d91f-d584-4c90-aecb-71875a1869cb;gap-005;Need marketing skills;worker-005;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin

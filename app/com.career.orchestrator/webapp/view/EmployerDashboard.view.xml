@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mvc:View
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    controllerName="com.career.orchestrator.controller.EmployerDashboard">
+    <Page showNavButton="true" navButtonPress="onNavBack" title="Employer Dashboard">
+        <content>
+            <VBox class="sapUiSmallMargin">
+                <Text text="Active Opportunities: {employer>/activeOpportunities}" />
+                <Text text="Open Workforce Requirements: {employer>/openWorkforceRequirements}" />
+                <Text text="Recommended Matches: {employer>/recommendedMatches}" />
+                <Text text="Fulfilment Progress: {employer>/fulfilmentProgress}" />
+                <Text text="Employer Readiness Score: {employer>/readinessScore}" />
+                <Text text="Bias Audit Alerts: {employer>/biasAuditAlerts}" />
+                <Text text="Compliance Review Alerts: {employer>/complianceReviewAlerts}" />
+                <Button text="Create Opportunity" press="onCreateOpportunity" />
+                <Button text="View Matches" press="onViewMatches" />
+                <Button text="Review Bias Audit" press="onReviewBiasAudit" />
+                <Button text="Review Opportunity Status" press="onReviewOpportunityStatus" />
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

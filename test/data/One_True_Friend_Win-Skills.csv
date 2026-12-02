@@ -1,0 +1,9 @@
+ID;skillsID;name;category_ID;createdAt;createdBy;modifiedAt;modifiedBy
+9a3629fc-9043-4cf5-a39c-42391bf4f64a;skill-001;JavaScript;cat-001;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+a581c188-25c3-4e6e-b154-f25c711c74ff;skill-002;Photoshop;cat-002;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+c96fa724-8d09-4ef3-8033-08d7903b8164;skill-003;CPR Certification;cat-003;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+b2091557-9655-4279-8353-4707b8567559;skill-004;Supply Chain Management;cat-004;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+f422d91f-d584-4c90-aecb-71875a1869cb;skill-005;SEO;cat-005;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+c90b0378-8710-4751-9aea-7cc26475f34a;skill-006;Team Leadership;cat-006;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+7e13b382-ca64-4b9f-a3c2-e32e12cd6d48;skill-007;Data Analysis;cat-007;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+49cbba1b-0872-4626-a7bd-0dbfd8638165;skill-008;Agile Methodologies;cat-008;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
