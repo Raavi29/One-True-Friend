@@ -1,0 +1,4 @@
+ID;householdsID;address;region;contactName;surveyor_ID;createdAt;createdBy;modifiedAt;modifiedBy
+eeeeeeee-eeee-eeee-eeee-000000000001;household-001;12 Lake Road;North District;Meera Das;22222222-2222-2222-2222-000000000005;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+eeeeeeee-eeee-eeee-eeee-000000000002;household-002;4 Mill Lane;North District;Tomas Rivera;22222222-2222-2222-2222-000000000005;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin
+eeeeeeee-eeee-eeee-eeee-000000000003;household-003;27 Station Street;East District;Amina Yusuf;22222222-2222-2222-2222-000000000005;2023-06-27T14:52:23Z;admin;2023-06-27T14:52:23Z;admin

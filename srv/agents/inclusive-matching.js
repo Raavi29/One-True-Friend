@@ -6,115 +6,82 @@
  * 
  * AI Integration Boundary:
  *   - The `computeInclusiveScore` function is the LLM integration point.
- *   - Currently uses weighted multi-factor scoring.
+ *   - Currently scores how well the worker covers the job's requirements.
  *   - To connect an LLM: replace with a prompt that evaluates holistic fit
  *     considering transferable skills, potential, and diversity factors.
  *   - Input contract:  { worker: WorkerProfile, job: Job, skills: Skill[] }
  *   - Output contract: { score: number, rationale: string, biasFlags: string[] }
  */
 const cds = require('@sap/cds');
+const { matchRequirements } = require('./skill-taxonomy');
+const { loadWorkerSkills } = require('./worker-skills');
+
+// What a met requirement is worth, by the kind of skill that meets it.
+// Transferable skills count almost as much as formal ones, and informal
+// experience is recognised, not dismissed.
+const TYPE_WEIGHT = { formal: 1, transferable: 0.95, informal: 0.85 };
 
 /**
  * AI Integration Point — computeInclusiveScore
- * 
- * Scores a worker-job match inclusively, weighting transferable and informal
- * skills alongside formal qualifications.
+ *
+ * Up to 90 points for the share of the job's requirements the worker covers,
+ * with any kind of skill, plus up to 10 for proficiency in those skills.
+ * `traditionalScore` is what the same worker gets when only formal skills
+ * count, which is what a keyword filter on a CV would see.
  */
 async function computeInclusiveScore(workerSkills, job) {
-  const jobText = `${job.title} ${job.description || ''} ${job.requiredSkills || ''}`.toLowerCase();
+  const requirements = matchRequirements(workerSkills, job);
+  const met = requirements.filter(r => r.skill);
+  const score = scoreOf(requirements);
+  const traditionalScore = scoreOf(matchRequirements(workerSkills.filter(s => s.type === 'formal'), job));
 
-  let formalMatches = 0, transferableMatches = 0, informalMatches = 0;
-  let formalTotal = 0, transferableTotal = 0, informalTotal = 0;
-  const matchedDetails = [];
+  const matchedDetails = met.map(r => ({
+    name: r.skill.name,
+    type: r.skill.type,
+    proficiency: r.skill.proficiency || 3,
+    meets: r.requirement
+  }));
+  const missing = requirements.filter(r => !r.skill).map(r => r.requirement);
 
-  for (const ws of workerSkills) {
-    const type = ws.type || 'formal';
-    if (type === 'formal') formalTotal++;
-    else if (type === 'transferable') transferableTotal++;
-    else informalTotal++;
-
-    const skillWords = ws.name.toLowerCase().split(/\s+/);
-    const matches = skillWords.some(word => word.length > 2 && jobText.includes(word));
-
-    if (matches) {
-      if (type === 'formal') formalMatches++;
-      else if (type === 'transferable') transferableMatches++;
-      else informalMatches++;
-      matchedDetails.push({ name: ws.name, type, proficiency: ws.proficiency || 3 });
-    }
-  }
-
-  // Inclusive scoring weights:
-  //   Formal skills:       40% weight
-  //   Transferable skills: 35% weight (valued almost equally)
-  //   Informal skills:     25% weight (recognized, not dismissed)
-  const formalScore = formalTotal > 0 ? (formalMatches / formalTotal) * 100 : 0;
-  const transferableScore = transferableTotal > 0 ? (transferableMatches / transferableTotal) * 100 : 0;
-  const informalScore = informalTotal > 0 ? (informalMatches / informalTotal) * 100 : 0;
-
-  const weightedScore = Math.round(
-    formalScore * 0.40 +
-    transferableScore * 0.35 +
-    informalScore * 0.25
-  );
-
-  // Proficiency bonus: higher proficiency in matched skills boosts score
-  const avgProficiency = matchedDetails.length > 0
-    ? matchedDetails.reduce((s, m) => s + m.proficiency, 0) / matchedDetails.length
-    : 0;
-  const proficiencyBonus = Math.round(avgProficiency * 2); // max +10
-
-  const finalScore = Math.min(100, weightedScore + proficiencyBonus);
-
-  // Bias flags: detect if traditional-only scoring would have excluded this worker
+  // Bias flags: detect if formal-only screening would have excluded this worker
   const biasFlags = [];
-  const traditionalScore = formalTotal > 0 ? Math.round((formalMatches / formalTotal) * 100) : 0;
-  if (finalScore - traditionalScore > 15) {
+  if (score - traditionalScore > 15) {
     biasFlags.push('inclusive-uplift: transferable/informal skills significantly improved match');
   }
-  if (formalTotal === 0 && (transferableTotal > 0 || informalTotal > 0)) {
+  if (met.length > 0 && !workerSkills.some(s => s.type === 'formal')) {
     biasFlags.push('non-traditional-candidate: no formal credentials but relevant experience');
   }
-  if (traditionalScore < 30 && finalScore >= 50) {
+  if (traditionalScore < 30 && score >= 50) {
     biasFlags.push('traditional-screening-risk: would be filtered out by keyword-only matching');
   }
 
-  // Build rationale
   const rationale = [
-    `Formal: ${formalMatches}/${formalTotal} skills matched`,
-    `Transferable: ${transferableMatches}/${transferableTotal} skills matched`,
-    `Informal: ${informalMatches}/${informalTotal} skills matched`,
-    `Avg proficiency of matches: ${avgProficiency.toFixed(1)}/5`,
-    biasFlags.length > 0 ? `Bias notes: ${biasFlags.join('; ')}` : 'No bias flags'
+    `Meets ${met.length} of ${requirements.length} requirements`,
+    ...matchedDetails.map(m => `${m.meets}: ${m.name} (${m.type}, ${m.proficiency}/5)`),
+    ...(missing.length > 0 ? [`Missing: ${missing.join(', ')}`] : []),
+    `Formal skills alone would score ${traditionalScore}%`
   ].join('. ');
 
-  return { score: finalScore, rationale, biasFlags, matchedDetails };
+  return { score, traditionalScore, rationale, biasFlags, matchedDetails, missing };
+}
+
+function scoreOf(requirements) {
+  const met = requirements.filter(r => r.skill);
+  if (met.length === 0) return 0;
+  const coverage = met.reduce((sum, r) => sum + r.strength * (TYPE_WEIGHT[r.skill.type] ?? 1), 0) / requirements.length;
+  const proficiency = met.reduce((sum, r) => sum + (r.skill.proficiency || 3), 0) / met.length;
+  return Math.min(100, Math.round(coverage * 90 + proficiency * 2));
 }
 
 /**
  * Main agent execution function.
  */
 async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
-  const { WorkerSkills, Skills, Jobs, Applications, Employers } = db.entities('One_True_Friend_Win');
+  const { WorkerProfiles, Jobs, Applications } = db.entities('One_True_Friend_Win');
 
   // 1. Load worker's skills with type info
-  const workerSkillLinks = await SELECT.from(WorkerSkills).where({ worker_ID: workerID });
-  const skillIDs = workerSkillLinks.map(ws => ws.skill_ID);
-  let skillEntities = [];
-  if (skillIDs.length > 0) {
-    skillEntities = await SELECT.from(Skills).where({ ID: { in: skillIDs } });
-  }
-  const skillMap = {};
-  for (const s of skillEntities) skillMap[s.ID] = s;
-
-  const workerSkills = workerSkillLinks.map(ws => {
-    const skill = skillMap[ws.skill_ID];
-    return {
-      name: skill ? skill.name : 'Unknown',
-      type: skill ? (skill.skillType || 'formal') : 'formal',
-      proficiency: ws.proficiency || 3
-    };
-  });
+  const worker = await SELECT.one.from(WorkerProfiles).columns('ID', 'status').where({ ID: workerID });
+  const workerSkills = await loadWorkerSkills(workerID, db);
 
   if (workerSkills.length === 0) {
     return {
@@ -162,11 +129,17 @@ async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
   // Sort by score descending
   matches.sort((a, b) => b.score - a.score);
 
-  // 4. Create/update applications for top matches
+  // 4. Create/update applications for top matches. An inactive worker has not
+  // agreed to be put forward, so nothing is created for them.
   for (const match of matches.filter(m => m.score >= 40)) {
     const existing = await SELECT.one.from(Applications)
       .where({ job_ID: match.jobID, worker_ID: workerID });
-    if (!existing) {
+    if (existing) {
+      // Keep the status: a re-run must not undo an interview or a rejection
+      if (existing.matchScore !== match.score) {
+        await UPDATE(Applications).set({ matchScore: match.score }).where({ ID: existing.ID });
+      }
+    } else if (worker?.status === 'active') {
       await INSERT.into(Applications).entries({
         ID: cds.utils.uuid(),
         applicationsID: `app-${cds.utils.uuid().substring(0, 8)}`,
@@ -175,8 +148,6 @@ async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
         job_ID: match.jobID,
         worker_ID: workerID
       });
-    } else if (existing.matchScore !== match.score) {
-      await UPDATE(Applications).set({ matchScore: match.score, status: 'matched' }).where({ ID: existing.ID });
     }
   }
 

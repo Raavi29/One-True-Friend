@@ -1,18 +1,24 @@
 {
 	"name": "One_True_Friend_Win",
 	"version": "1.0.0",
+	"description": "Multi-agent workforce intelligence platform that sees the skills people with non-traditional backgrounds actually have",
+	"private": true,
 	"dependencies": {
 		"@cap-js/hana": "^2",
 		"@sap/cds": "^9",
 		"@sap/xssec": "^4"
 	},
 	"devDependencies": {
+		"@cap-js/cds-test": "^1.0.2",
 		"@cap-js/sqlite": "^2.4",
-		"cds-plugin-ui5": "^0.17.4",
-		"@sap/dev-cap-tools": "^1.31.0"
+		"@sap/cds-dk": "^9.9.8",
+		"@sap/dev-cap-tools": "^1.31.0",
+		"cds-plugin-ui5": "^0.17.4"
 	},
 	"scripts": {
 		"start": "cds-serve",
+		"dev": "cds watch --livereload false",
+		"test": "node --test \"test/*.test.js\"",
 		"watch-skills-discovery-agent": "cds watch --open skillsdiscoveryagent/index.html?sap-ui-xx-viewCache=false --livereload false",
 		"watch-learning-pathway-experience": "cds watch --open learningpathwayexperience/index.html?sap-ui-xx-viewCache=false --livereload false",
 		"watch-employer-readiness-bias-audit": "cds watch --open employerreadinessbiasaudit/index.html?sap-ui-xx-viewCache=false --livereload false",
@@ -20,7 +26,6 @@
 		"watch-workforce-intelligence-dashboard": "cds watch --open workforceintelligencedashboard/index.html?sap-ui-xx-viewCache=false --livereload false",
 		"watch-workforce-intelligence-dashboard-1": "cds watch --open workforceintelligencedashboard1/index.html?sap-ui-xx-viewCache=false --livereload false"
 	},
-	"private": true,
 	"cds": {
 		"requires": {
 			"[production]": {
@@ -37,7 +42,6 @@
 		"app/employer-readiness-bias-audit",
 		"app/surveyor-dashboard",
 		"app/workforce-intelligence-dashboard",
-		"app/workforce-intelligence-dashboard-1",
 		"app/workforce-intelligence-dashboard-1"
 	]
 }

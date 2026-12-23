@@ -12,21 +12,31 @@
  *   - Output contract: { recommendations: LearningRecommendation[] }
  */
 const cds = require('@sap/cds');
+const { matchRequirements, skillMeets, taxonomySkillsIn, SKILL_TAXONOMY } = require('./skill-taxonomy');
+const { loadWorkerSkills } = require('./worker-skills');
 
 // ─── Learning resource templates (deterministic fallback) ───────────
+// Links open the provider's own search or catalogue page. The agent does not
+// know individual courses, so it never makes up a course address. Durations
+// are rough planning values.
+const search = base => skillName => base + encodeURIComponent(skillName);
+const COURSERA = { provider: 'Coursera', url: search('https://www.coursera.org/search?query=') };
+const LINKEDIN = { provider: 'LinkedIn Learning', url: search('https://www.linkedin.com/learning/search?keywords=') };
+const UDEMY = { provider: 'Udemy', url: search('https://www.udemy.com/courses/search/?q=') };
+const RED_CROSS = { provider: 'Red Cross Training', url: () => 'https://www.redcross.org/take-a-class' };
+
 const LEARNING_TEMPLATES = {
-  'Programming':     { provider: 'SAP Learning Hub', durationDays: 30, urlBase: 'https://learning.sap.com/courses/' },
-  'Design':          { provider: 'Coursera', durationDays: 21, urlBase: 'https://coursera.org/learn/' },
-  'Healthcare':      { provider: 'Red Cross Training', durationDays: 14, urlBase: 'https://redcross.org/training/' },
-  'Logistics':       { provider: 'LinkedIn Learning', durationDays: 14, urlBase: 'https://linkedin.com/learning/' },
-  'Marketing':       { provider: 'Google Digital Garage', durationDays: 21, urlBase: 'https://learndigital.withgoogle.com/' },
-  'Data Analysis':   { provider: 'DataCamp', durationDays: 28, urlBase: 'https://datacamp.com/courses/' },
-  'Project Management': { provider: 'PMI', durationDays: 35, urlBase: 'https://pmi.org/learning/' },
-  'Soft Skills':     { provider: 'Udemy', durationDays: 7, urlBase: 'https://udemy.com/course/' },
-  'Finance':         { provider: 'Khan Academy', durationDays: 21, urlBase: 'https://khanacademy.org/economics-finance/' },
-  'Trades':          { provider: 'Local Training Center', durationDays: 14, urlBase: 'https://training.example.com/' },
-  'Hospitality':     { provider: 'ServSafe', durationDays: 7, urlBase: 'https://servsafe.com/courses/' },
+  'Programming':        { ...COURSERA, durationDays: 30 },
+  'Design':             { ...COURSERA, durationDays: 21 },
+  'Healthcare':         { ...RED_CROSS, durationDays: 14 },
+  'Logistics':          { ...LINKEDIN, durationDays: 14 },
+  'Marketing':          { ...COURSERA, durationDays: 21 },
+  'Data Analysis':      { ...COURSERA, durationDays: 28 },
+  'Project Management': { ...COURSERA, durationDays: 35 },
+  'Finance':            { ...COURSERA, durationDays: 21 },
+  'Soft Skills':        { ...LINKEDIN, durationDays: 7 },
 };
+const DEFAULT_TEMPLATE = { ...UDEMY, durationDays: 14 };
 
 /**
  * AI Integration Point — generateLearningRecommendations
@@ -37,94 +47,56 @@ const LEARNING_TEMPLATES = {
  */
 async function generateLearningRecommendations(gaps, existingPathways) {
   const recommendations = [];
-  const existingByName = {};
-  for (const p of existingPathways) {
-    existingByName[p.name.toLowerCase()] = p;
-  }
 
   for (const gap of gaps) {
-    // Check if an existing pathway already covers this gap
-    const existingMatch = existingPathways.find(p =>
-      p.name.toLowerCase().includes(gap.skillName.toLowerCase()) ||
-      gap.skillName.toLowerCase().includes(p.name.toLowerCase().split(' ')[0])
-    );
+    // Reuse a pathway that is already in the catalogue for this skill
+    const existing = existingPathways.find(p => skillMeets(p.name.replace(/ Fundamentals$/, ''), gap.skillName) === 1);
+    const template = LEARNING_TEMPLATES[gap.category] || DEFAULT_TEMPLATE;
 
-    if (existingMatch) {
-      recommendations.push({
-        skillName: gap.skillName,
-        pathwayName: existingMatch.name,
-        provider: existingMatch.provider || 'Existing Program',
-        durationDays: existingMatch.durationDays || 14,
-        url: existingMatch.url || '',
-        priority: gap.severity,
-        source: 'existing-pathway'
-      });
-    } else {
-      // Generate from template
-      const template = LEARNING_TEMPLATES[gap.category] || LEARNING_TEMPLATES['Soft Skills'];
-      const slug = gap.skillName.toLowerCase().replace(/\s+/g, '-');
-      recommendations.push({
-        skillName: gap.skillName,
-        pathwayName: `${gap.skillName} Fundamentals`,
-        provider: template.provider,
-        durationDays: template.durationDays,
-        url: `${template.urlBase}${slug}`,
-        priority: gap.severity,
-        source: 'generated'
-      });
-    }
+    recommendations.push({
+      skillName: gap.skillName,
+      pathwayName: existing?.name || `${gap.skillName} Fundamentals`,
+      provider: existing?.provider || template.provider,
+      durationDays: existing?.durationDays || template.durationDays,
+      url: existing?.url || template.url(gap.skillName),
+      priority: gap.severity,
+      source: existing ? 'existing-pathway' : 'generated'
+    });
   }
 
   // Sort: high severity first
   const severityOrder = { high: 0, medium: 1, low: 2 };
-  recommendations.sort((a, b) => (severityOrder[a.priority] || 2) - (severityOrder[b.priority] || 2));
+  recommendations.sort((a, b) => (severityOrder[a.priority] ?? 2) - (severityOrder[b.priority] ?? 2));
 
   return recommendations;
 }
 
 /**
- * Identify skill gaps between worker skills and job requirements.
+ * Identify the job requirements that none of the worker's skills cover.
  */
-function identifyGaps(workerSkillNames, jobRequiredSkills, allSkills) {
-  const gaps = [];
-  const workerLower = new Set(workerSkillNames.map(s => s.toLowerCase()));
-
-  if (!jobRequiredSkills) return gaps;
-
-  const requiredTokens = jobRequiredSkills.split(/[,;|]+/).map(s => s.trim()).filter(s => s.length > 1);
-
-  for (const req of requiredTokens) {
-    const reqLower = req.toLowerCase();
-    // Check if worker has this skill (fuzzy match)
-    const hasSkill = [...workerLower].some(ws => ws.includes(reqLower) || reqLower.includes(ws));
-    if (!hasSkill) {
-      // Try to find the skill in the catalog for category info
-      const catalogSkill = allSkills.find(s => s.name.toLowerCase().includes(reqLower) || reqLower.includes(s.name.toLowerCase()));
-      gaps.push({
-        skillName: req,
-        category: catalogSkill ? (catalogSkill.categoryName || 'General') : 'General',
-        severity: 'medium' // default; could be enhanced with LLM
-      });
-    }
-  }
-
-  return gaps;
+function identifyGaps(workerSkills, job, allSkills) {
+  return matchRequirements(workerSkills, job).filter(r => !r.skill).map(({ requirement }) => {
+    const catalogSkill = allSkills.find(s => skillMeets(s.name, requirement) === 1);
+    const taxonomyName = taxonomySkillsIn(requirement)[0];
+    return {
+      skillName: requirement,
+      skillID: catalogSkill?.ID || null,
+      category: catalogSkill?.categoryName
+        || SKILL_TAXONOMY.find(entry => entry.name === taxonomyName)?.category
+        || 'General',
+      severity: 'medium' // default; raised below when it blocks a good match
+    };
+  });
 }
 
 /**
  * Main agent execution function.
  */
 async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
-  const { WorkerSkills, Skills, SkillCategories, Jobs, SkillGaps, LearningPathways } = db.entities('One_True_Friend_Win');
+  const { Skills, SkillCategories, Jobs, SkillGaps, LearningPathways } = db.entities('One_True_Friend_Win');
 
   // 1. Load worker's current skills
-  const workerSkillLinks = await SELECT.from(WorkerSkills).where({ worker_ID: workerID });
-  const skillIDs = workerSkillLinks.map(ws => ws.skill_ID);
-  let workerSkills = [];
-  if (skillIDs.length > 0) {
-    workerSkills = await SELECT.from(Skills).where({ ID: { in: skillIDs } });
-  }
-  const workerSkillNames = workerSkills.map(s => s.name);
+  const workerSkills = await loadWorkerSkills(workerID, db);
 
   // 2. Determine target jobs (from market intelligence output or direct jobID)
   let targetJobs = [];
@@ -154,7 +126,7 @@ async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
   const allGaps = [];
   const seenGaps = new Set();
   for (const job of targetJobs) {
-    const jobGaps = identifyGaps(workerSkillNames, job.requiredSkills, allSkills);
+    const jobGaps = identifyGaps(workerSkills, job, allSkills);
     for (const gap of jobGaps) {
       if (!seenGaps.has(gap.skillName.toLowerCase())) {
         seenGaps.add(gap.skillName.toLowerCase());
@@ -178,8 +150,11 @@ async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
         skillGapsID: `gap-${cds.utils.uuid().substring(0, 8)}`,
         gapDescription: gap.skillName,
         severity: gap.severity,
-        worker_ID: workerID
+        worker_ID: workerID,
+        skill_ID: gap.skillID
       });
+    } else if (existing.severity !== gap.severity) {
+      await UPDATE(SkillGaps).set({ severity: gap.severity }).where({ ID: existing.ID });
     }
   }
 
@@ -190,27 +165,22 @@ async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
   // 7. Generate recommendations (AI integration point)
   const recommendations = await generateLearningRecommendations(allGaps, existingPathways);
 
-  // 8. Persist new learning pathways
+  // 8. Persist one pathway per skill gap, so each worker sees their own
   for (const rec of recommendations) {
-    if (rec.source === 'generated') {
-      // Find the corresponding skill gap
-      const skillGap = await SELECT.one.from(SkillGaps)
-        .where({ worker_ID: workerID, gapDescription: rec.skillName });
-      if (skillGap) {
-        const existing = await SELECT.one.from(LearningPathways)
-          .where({ name: rec.pathwayName });
-        if (!existing) {
-          await INSERT.into(LearningPathways).entries({
-            ID: cds.utils.uuid(),
-            learningPathwaysID: `lp-${cds.utils.uuid().substring(0, 8)}`,
-            name: rec.pathwayName,
-            provider: rec.provider,
-            durationDays: rec.durationDays,
-            url: rec.url,
-            skillGap_ID: skillGap.ID
-          });
-        }
-      }
+    const skillGap = await SELECT.one.from(SkillGaps)
+      .where({ worker_ID: workerID, gapDescription: rec.skillName });
+    const existing = await SELECT.one.from(LearningPathways)
+      .where({ name: rec.pathwayName, skillGap_ID: skillGap.ID });
+    if (!existing) {
+      await INSERT.into(LearningPathways).entries({
+        ID: cds.utils.uuid(),
+        learningPathwaysID: `lp-${cds.utils.uuid().substring(0, 8)}`,
+        name: rec.pathwayName,
+        provider: rec.provider,
+        durationDays: rec.durationDays,
+        url: rec.url,
+        skillGap_ID: skillGap.ID
+      });
     }
   }
 
@@ -234,7 +204,8 @@ async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
     resultSummary: `${allGaps.length} skill gaps found (${highGaps} high), ${recommendations.length} pathways recommended (~${totalDays} days)`,
     confidence: allGaps.length > 0 ? 70 : 50,
     flags: flags.join(','),
-    requiresHumanReview: highGaps > 3
+    requiresHumanReview: highGaps > 3,
+    humanReviewNote: highGaps > 3 ? `${highGaps} critical skill gaps. Check that the target job is realistic.` : ''
   };
 }
 

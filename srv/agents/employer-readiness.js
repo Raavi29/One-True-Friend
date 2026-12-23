@@ -84,9 +84,52 @@ async function auditJobPostingForBias(job) {
 }
 
 /**
+ * Audit jobs, store the findings as BiasFlags and refresh the readiness score
+ * of each employer involved.
+ *
+ * Findings a person has already decided on keep their decision. Open findings
+ * whose wording is gone from the posting are removed.
+ */
+async function auditJobs(jobs, db) {
+  const { Jobs, Employers, BiasFlags } = db.entities('One_True_Friend_Win');
+  const audits = [];
+
+  for (const job of jobs) {
+    const result = await auditJobPostingForBias(job);
+    const known = await SELECT.from(BiasFlags).where({ job_ID: job.ID });
+    const sameFinding = (flag, ind) => flag.type === ind.type && flag.matchedText === ind.matchedText;
+
+    for (const ind of result.biasIndicators) {
+      const flag = known.find(f => sameFinding(f, ind));
+      ind.status = flag?.status || 'open';
+      if (!flag) {
+        await INSERT.into(BiasFlags).entries({
+          ID: cds.utils.uuid(), ...ind, job_ID: job.ID, employer_ID: job.employer_ID
+        });
+      }
+    }
+    const gone = known.filter(f => f.status === 'open' && !result.biasIndicators.some(ind => sameFinding(f, ind)));
+    if (gone.length > 0) await DELETE.from(BiasFlags).where({ ID: { in: gone.map(f => f.ID) } });
+
+    audits.push({ jobID: job.ID, jobTitle: job.title, employerID: job.employer_ID, ...result });
+  }
+
+  // An employer's score covers all their open postings, not only those audited now
+  for (const employerID of new Set(jobs.map(j => j.employer_ID).filter(Boolean))) {
+    const openJobs = await SELECT.from(Jobs).where({ employer_ID: employerID, status: 'open' });
+    if (openJobs.length === 0) continue;
+    let total = 0;
+    for (const job of openJobs) total += (await auditJobPostingForBias(job)).readinessScore;
+    await UPDATE(Employers).set({ readinessScore: Math.round(total / openJobs.length) }).where({ ID: employerID });
+  }
+
+  return audits;
+}
+
+/**
  * Main agent execution function.
  */
-async function execute({ workerID, jobID, db }) {
+async function execute({ jobID, db }) {
   const { Jobs, Employers } = db.entities('One_True_Friend_Win');
 
   // 1. Determine which jobs to audit
@@ -119,38 +162,15 @@ async function execute({ workerID, jobID, db }) {
   const employerMap = {};
   for (const emp of employers) employerMap[emp.ID] = emp;
 
-  // 3. Audit each job
-  const audits = [];
-  for (const job of jobs) {
-    const result = await auditJobPostingForBias(job);
-    audits.push({
-      jobID: job.ID,
-      jobTitle: job.title,
-      employerID: job.employer_ID,
-      employerName: employerMap[job.employer_ID]?.name || 'Unknown',
-      ...result
-    });
-  }
+  // 3. Audit each job and persist findings and scores
+  const audits = await auditJobs(jobs, db);
+  for (const audit of audits) audit.employerName = employerMap[audit.employerID]?.name || 'Unknown';
 
-  // 4. Compute per-employer readiness scores and persist
-  const employerScores = {};
-  for (const audit of audits) {
-    if (!employerScores[audit.employerID]) {
-      employerScores[audit.employerID] = { scores: [], totalIndicators: 0 };
-    }
-    employerScores[audit.employerID].scores.push(audit.readinessScore);
-    employerScores[audit.employerID].totalIndicators += audit.biasIndicators.length;
-  }
-
-  for (const [empID, data] of Object.entries(employerScores)) {
-    if (!empID) continue;
-    const avgScore = Math.round(data.scores.reduce((s, v) => s + v, 0) / data.scores.length);
-    await UPDATE(Employers).set({ readinessScore: avgScore }).where({ ID: empID });
-  }
-
-  // 5. Build result
+  // 4. Build result
   const totalIndicators = audits.reduce((s, a) => s + a.biasIndicators.length, 0);
-  const highSeverity = audits.reduce((s, a) => s + a.biasIndicators.filter(i => i.severity === 'high').length, 0);
+  // Only findings nobody has decided on yet still need a person
+  const highSeverity = audits.reduce((s, a) =>
+    s + a.biasIndicators.filter(i => i.severity === 'high' && i.status === 'open').length, 0);
   const avgReadiness = audits.length > 0
     ? Math.round(audits.reduce((s, a) => s + a.readinessScore, 0) / audits.length)
     : 0;
@@ -169,7 +189,7 @@ async function execute({ workerID, jobID, db }) {
       highSeverityCount: highSeverity,
       averageReadinessScore: avgReadiness
     },
-    resultSummary: `${jobs.length} jobs audited, ${totalIndicators} bias indicators (${highSeverity} high), avg readiness ${avgReadiness}%`,
+    resultSummary: `${jobs.length} jobs audited, ${totalIndicators} bias indicators (${highSeverity} high and not reviewed), avg readiness ${avgReadiness}%`,
     confidence: 75,
     flags: flags.join(','),
     requiresHumanReview: needsReview,
@@ -177,4 +197,4 @@ async function execute({ workerID, jobID, db }) {
   };
 }
 
-module.exports = { execute, auditJobPostingForBias };
+module.exports = { execute, auditJobs, auditJobPostingForBias };

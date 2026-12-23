@@ -1,9 +1,9 @@
 /**
  * Central Orchestration Engine
- * 
+ *
  * Invokes agents in the defined sequence, passing outputs forward,
  * and persisting each AgentRun record.
- * 
+ *
  * Pipeline sequence:
  *   1. Skills Discovery Agent
  *   2. Market Intelligence Agent
@@ -14,225 +14,179 @@
  */
 const cds = require('@sap/cds');
 
-const skillsDiscovery = require('./skills-discovery');
-const marketIntelligence = require('./market-intelligence');
-const learningPathway = require('./learning-pathway');
-const inclusiveMatching = require('./inclusive-matching');
-const employerReadiness = require('./employer-readiness');
-const compliance = require('./compliance');
+const LOG = cds.log('agents');
 
 const AGENT_PIPELINE = [
-  { name: 'SkillsDiscovery', module: skillsDiscovery },
-  { name: 'MarketIntelligence', module: marketIntelligence },
-  { name: 'LearningPathway', module: learningPathway },
-  { name: 'InclusiveMatching', module: inclusiveMatching },
-  { name: 'EmployerReadiness', module: employerReadiness },
-  { name: 'Compliance', module: compliance },
+  { name: 'SkillsDiscovery', module: require('./skills-discovery') },
+  { name: 'MarketIntelligence', module: require('./market-intelligence') },
+  { name: 'LearningPathway', module: require('./learning-pathway') },
+  { name: 'InclusiveMatching', module: require('./inclusive-matching') },
+  { name: 'EmployerReadiness', module: require('./employer-readiness') },
+  { name: 'Compliance', module: require('./compliance') },
 ];
+
+const positionOf = agentName => AGENT_PIPELINE.findIndex(a => a.name === agentName);
 
 /**
  * Run the full orchestration pipeline.
- * 
+ *
  * @param {object} params
  * @param {string} params.workerID - Worker profile UUID
  * @param {string|null} params.jobID - Optional target job UUID
- * @param {object} params.db - CDS database transaction
- * @returns {Promise<object>} The orchestration run record
+ * @param {object} params.db - CDS database service
+ * @returns {Promise<object>} The orchestration run record with its agent runs
  */
 async function runPipeline({ workerID, jobID, db }) {
-  const { OrchestrationRuns, AgentRuns, AuditLogs } = db.entities('One_True_Friend_Win');
+  const { OrchestrationRuns } = db.entities('One_True_Friend_Win');
 
-  // 1. Create orchestration run record
-  const orchID = cds.utils.uuid();
-  const now = new Date().toISOString();
-
-  await INSERT.into(OrchestrationRuns).entries({
-    ID: orchID,
+  const orchestration = {
+    ID: cds.utils.uuid(),
     status: 'running',
     currentAgent: AGENT_PIPELINE[0].name,
     worker_ID: workerID,
     job_ID: jobID || null,
-    startedAt: now
-  });
+    startedAt: new Date().toISOString()
+  };
+  await INSERT.into(OrchestrationRuns).entries(orchestration);
 
-  // 2. Execute agents sequentially
   const previousOutputs = {};
-  let overallStatus = 'completed';
-  let reviewNeeded = false;
-
   for (const agent of AGENT_PIPELINE) {
-    // Update current agent
-    await UPDATE(OrchestrationRuns)
-      .set({ currentAgent: agent.name })
-      .where({ ID: orchID });
-
-    // Create agent run record (pending)
-    const runID = cds.utils.uuid();
-    const startTime = new Date().toISOString();
-    await INSERT.into(AgentRuns).entries({
-      ID: runID,
-      agentName: agent.name,
-      status: 'running',
-      startedAt: startTime,
-      worker_ID: workerID,
-      job_ID: jobID || null,
-      orchestration_ID: orchID,
-      inputData: JSON.stringify({
-        workerID,
-        jobID,
-        previousAgents: Object.keys(previousOutputs)
-      })
-    });
-
-    try {
-      // Execute the agent
-      const result = await agent.module.execute({
-        workerID,
-        jobID,
-        db,
-        // Pass relevant previous outputs
-        marketIntelligenceOutput: previousOutputs.MarketIntelligence?.outputData,
-        previousOutputs
-      });
-
-      // Persist result
-      const outputDataStr = JSON.stringify(result.outputData || {});
-      await UPDATE(AgentRuns).set({
-        status: result.status || 'completed',
-        outputData: outputDataStr,
-        resultSummary: result.resultSummary || '',
-        confidence: result.confidence || 0,
-        flags: result.flags || '',
-        requiresHumanReview: result.requiresHumanReview || false,
-        humanReviewNote: result.humanReviewNote || '',
-        completedAt: new Date().toISOString(),
-        errorMessage: null
-      }).where({ ID: runID });
-
-      // Store for next agent
-      previousOutputs[agent.name] = {
-        status: result.status,
-        outputData: result.outputData,
-        confidence: result.confidence,
-        flags: result.flags,
-        requiresHumanReview: result.requiresHumanReview
-      };
-
-      if (result.requiresHumanReview) reviewNeeded = true;
-      if (result.status === 'failed') {
-        overallStatus = 'failed';
-        // Don't break — continue pipeline for remaining agents with degraded mode
-      }
-
-    } catch (error) {
-      // Agent threw an exception
-      await UPDATE(AgentRuns).set({
-        status: 'failed',
-        errorMessage: error.message || 'Unknown error',
-        completedAt: new Date().toISOString()
-      }).where({ ID: runID });
-
-      previousOutputs[agent.name] = { status: 'failed', outputData: {}, confidence: 0 };
-      // Continue pipeline — other agents may still succeed
-    }
-
-    // Audit log for each agent execution
-    await INSERT.into(AuditLogs).entries({
-      ID: cds.utils.uuid(),
-      auditLogsID: `audit-${cds.utils.uuid().substring(0, 8)}`,
-      action: `Agent ${agent.name} executed: ${previousOutputs[agent.name]?.status || 'unknown'}`,
-      timestamp: new Date().toISOString(),
-      user_ID: workerID  // track which worker triggered this
-    });
+    await UPDATE(OrchestrationRuns).set({ currentAgent: agent.name }).where({ ID: orchestration.ID });
+    // A failed agent does not stop the pipeline; the others may still succeed
+    previousOutputs[agent.name] = await executeAgent({ agent, orchestration, previousOutputs, db });
   }
 
-  // 3. Finalize orchestration
-  const finalStatus = reviewNeeded ? 'review-needed' : overallStatus;
-  await UPDATE(OrchestrationRuns).set({
-    status: finalStatus,
-    currentAgent: null,
-    completedAt: new Date().toISOString()
-  }).where({ ID: orchID });
-
-  // 4. Return the full orchestration with agent runs
-  const orchestration = await SELECT.one.from(OrchestrationRuns).where({ ID: orchID });
-  const agentRuns = await SELECT.from(AgentRuns)
-    .where({ orchestration_ID: orchID })
-    .orderBy('startedAt asc');
-
-  return { ...orchestration, agentRuns };
+  await finalize(orchestration.ID, db);
+  return loadOrchestration(orchestration.ID, db);
 }
 
 /**
- * Run a single agent by name (for re-runs or testing).
+ * Run a single agent again within an existing orchestration.
  */
 async function runSingleAgent({ orchestrationID, agentName, db }) {
-  const { OrchestrationRuns, AgentRuns } = db.entities('One_True_Friend_Win');
+  const { AgentRuns } = db.entities('One_True_Friend_Win');
 
-  const orchestration = await SELECT.one.from(OrchestrationRuns).where({ ID: orchestrationID });
-  if (!orchestration) throw new Error(`Orchestration ${orchestrationID} not found`);
+  const agent = AGENT_PIPELINE[positionOf(agentName)];
+  const orchestration = await loadOrchestration(orchestrationID, db);
 
-  const agent = AGENT_PIPELINE.find(a => a.name === agentName);
-  if (!agent) throw new Error(`Agent ${agentName} not found in pipeline`);
-
-  // Load previous agent outputs from this orchestration
-  const previousRuns = await SELECT.from(AgentRuns)
-    .where({ orchestration_ID: orchestrationID, status: 'completed' });
-
+  // Give the agent what the agents before it found, as in a full run
   const previousOutputs = {};
-  for (const run of previousRuns) {
-    try {
-      previousOutputs[run.agentName] = {
-        status: run.status,
-        outputData: JSON.parse(run.outputData || '{}'),
-        confidence: run.confidence
-      };
-    } catch (e) {
-      previousOutputs[run.agentName] = { status: run.status, outputData: {}, confidence: 0 };
-    }
+  for (const run of latestRuns(orchestration.agentRuns)) {
+    if (positionOf(run.agentName) >= positionOf(agentName)) continue;
+    previousOutputs[run.agentName] = {
+      status: run.status,
+      outputData: JSON.parse(run.outputData || '{}'),
+      confidence: run.confidence
+    };
   }
 
-  // Create new agent run
+  const { runID } = await executeAgent({ agent, orchestration, previousOutputs, db });
+  await finalize(orchestrationID, db);
+  return SELECT.one.from(AgentRuns).where({ ID: runID });
+}
+
+/**
+ * Execute one agent and record the run and an audit log entry.
+ * Never throws because of the agent: an exception ends as a failed run.
+ */
+async function executeAgent({ agent, orchestration, previousOutputs, db }) {
+  const { AgentRuns, AuditLogs, WorkerProfiles } = db.entities('One_True_Friend_Win');
+  const { ID: orchestrationID, worker_ID: workerID, job_ID: jobID } = orchestration;
+
   const runID = cds.utils.uuid();
   await INSERT.into(AgentRuns).entries({
     ID: runID,
-    agentName,
+    agentName: agent.name,
     status: 'running',
     startedAt: new Date().toISOString(),
-    worker_ID: orchestration.worker_ID,
-    job_ID: orchestration.job_ID,
-    orchestration_ID: orchestrationID
+    worker_ID: workerID,
+    job_ID: jobID,
+    orchestration_ID: orchestrationID,
+    inputData: JSON.stringify({ workerID, jobID, previousAgents: Object.keys(previousOutputs) })
   });
 
+  let result;
   try {
-    const result = await agent.module.execute({
-      workerID: orchestration.worker_ID,
-      jobID: orchestration.job_ID,
+    result = await agent.module.execute({
+      workerID,
+      jobID,
       db,
       marketIntelligenceOutput: previousOutputs.MarketIntelligence?.outputData,
       previousOutputs
     });
-
-    await UPDATE(AgentRuns).set({
-      status: result.status || 'completed',
-      outputData: JSON.stringify(result.outputData || {}),
-      resultSummary: result.resultSummary || '',
-      confidence: result.confidence || 0,
-      flags: result.flags || '',
-      requiresHumanReview: result.requiresHumanReview || false,
-      humanReviewNote: result.humanReviewNote || '',
-      completedAt: new Date().toISOString()
-    }).where({ ID: runID });
-
   } catch (error) {
-    await UPDATE(AgentRuns).set({
-      status: 'failed',
-      errorMessage: error.message,
-      completedAt: new Date().toISOString()
-    }).where({ ID: runID });
+    LOG.error(`${agent.name} failed:`, error);
+    result = { status: 'failed', errorMessage: error.message || 'Unknown error' };
   }
 
-  return SELECT.one.from(AgentRuns).where({ ID: runID });
+  const status = result.status || 'completed';
+  await UPDATE(AgentRuns).set({
+    status,
+    outputData: JSON.stringify(result.outputData || {}),
+    resultSummary: (result.resultSummary || '').slice(0, 500),
+    confidence: result.confidence || 0,
+    flags: (result.flags || '').slice(0, 500),
+    requiresHumanReview: result.requiresHumanReview || false,
+    humanReviewNote: (result.humanReviewNote || '').slice(0, 1000),
+    errorMessage: result.errorMessage?.slice(0, 1000) || null,
+    completedAt: new Date().toISOString()
+  }).where({ ID: runID });
+
+  const worker = await SELECT.one.from(WorkerProfiles).columns('user_ID').where({ ID: workerID });
+  await INSERT.into(AuditLogs).entries({
+    ID: cds.utils.uuid(),
+    auditLogsID: `audit-${cds.utils.uuid().substring(0, 8)}`,
+    action: `Agent ${agent.name} executed: ${status}`,
+    timestamp: new Date().toISOString(),
+    user_ID: worker?.user_ID // the person whose data was processed
+  });
+
+  return { runID, status, outputData: result.outputData || {}, confidence: result.confidence || 0 };
 }
 
-module.exports = { runPipeline, runSingleAgent, AGENT_PIPELINE };
+/** The newest run of each agent, in pipeline order. */
+function latestRuns(agentRuns) {
+  return AGENT_PIPELINE
+    .map(({ name }) => agentRuns.filter(run => run.agentName === name).at(-1))
+    .filter(Boolean);
+}
+
+/**
+ * Set the overall status from the newest run of each agent.
+ * A failure outranks a review: the result is incomplete, so there is nothing
+ * to approve yet.
+ */
+async function finalize(orchestrationID, db) {
+  const { OrchestrationRuns } = db.entities('One_True_Friend_Win');
+  const runs = latestRuns((await loadOrchestration(orchestrationID, db)).agentRuns);
+
+  const status = runs.some(run => run.status === 'failed') ? 'failed'
+    : runs.some(run => run.requiresHumanReview) ? 'review-needed'
+    : 'completed';
+
+  await UPDATE(OrchestrationRuns).set({
+    status,
+    currentAgent: null,
+    completedAt: new Date().toISOString(),
+    // New results need a new decision
+    reviewDecision: null, reviewNote: null, reviewedBy: null, reviewedAt: null
+  }).where({ ID: orchestrationID });
+}
+
+/** An orchestration with its agent runs in pipeline order, or null. */
+async function loadOrchestration(orchestrationID, db) {
+  const { OrchestrationRuns, AgentRuns } = db.entities('One_True_Friend_Win');
+
+  const orchestration = await SELECT.one.from(OrchestrationRuns).where({ ID: orchestrationID });
+  if (!orchestration) return null;
+
+  const agentRuns = await SELECT.from(AgentRuns)
+    .where({ orchestration_ID: orchestrationID })
+    .orderBy('startedAt asc');
+  // Runs can start within the same millisecond, so order by pipeline position too
+  agentRuns.sort((a, b) => positionOf(a.agentName) - positionOf(b.agentName));
+
+  return { ...orchestration, agentRuns };
+}
+
+module.exports = { runPipeline, runSingleAgent, loadOrchestration, AGENT_PIPELINE };

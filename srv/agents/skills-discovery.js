@@ -15,48 +15,7 @@
  */
 const cds = require('@sap/cds');
 
-// ─── Skill taxonomy used for deterministic matching ─────────────────
-const SKILL_TAXONOMY = [
-  // Formal / technical
-  { pattern: /javascript|js|node|typescript|react|angular|vue/i, name: 'JavaScript', category: 'Programming', type: 'formal' },
-  { pattern: /python|django|flask|pandas|numpy/i, name: 'Python', category: 'Programming', type: 'formal' },
-  { pattern: /java\b|spring|hibernate/i, name: 'Java', category: 'Programming', type: 'formal' },
-  { pattern: /sql|database|postgres|mysql|hana/i, name: 'Database Management', category: 'Programming', type: 'formal' },
-  { pattern: /html|css|web\s*design|frontend/i, name: 'Web Development', category: 'Programming', type: 'formal' },
-  { pattern: /photoshop|illustrator|figma|sketch|design/i, name: 'Graphic Design', category: 'Design', type: 'formal' },
-  { pattern: /video\s*edit|premiere|final\s*cut|davinci/i, name: 'Video Editing', category: 'Design', type: 'formal' },
-  { pattern: /cpr|first\s*aid|medical|nursing|health\s*care/i, name: 'Healthcare Skills', category: 'Healthcare', type: 'formal' },
-  { pattern: /supply\s*chain|logistics|warehouse|inventory|shipping/i, name: 'Supply Chain Management', category: 'Logistics', type: 'formal' },
-  { pattern: /seo|marketing|social\s*media|content\s*creat|advertis/i, name: 'Digital Marketing', category: 'Marketing', type: 'formal' },
-  { pattern: /data\s*analy|statistics|excel|spreadsheet|tableau|power\s*bi/i, name: 'Data Analysis', category: 'Data Analysis', type: 'formal' },
-  { pattern: /project\s*manag|agile|scrum|kanban|jira/i, name: 'Project Management', category: 'Project Management', type: 'formal' },
-  { pattern: /accounting|bookkeep|financ|budget/i, name: 'Financial Management', category: 'Finance', type: 'formal' },
-  { pattern: /machine\s*learn|ai\b|artificial\s*intellig|deep\s*learn/i, name: 'Machine Learning', category: 'Data Analysis', type: 'formal' },
-  { pattern: /cloud|aws|azure|gcp|devops|docker|kubernetes/i, name: 'Cloud Computing', category: 'Programming', type: 'formal' },
-  { pattern: /sap\b|abap|fiori|s\/4|hana/i, name: 'SAP Technologies', category: 'Programming', type: 'formal' },
-
-  // Transferable skills (extracted from non-traditional experience)
-  { pattern: /coach|mentor|train|teach|tutor|instruct/i, name: 'Training & Mentoring', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /lead|manag|supervis|coordinat|direct|organiz/i, name: 'Team Leadership', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /communicat|present|public\s*speak|negotiat|persuad/i, name: 'Communication', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /problem\s*solv|troubleshoot|debug|diagnos|analyz/i, name: 'Problem Solving', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /customer\s*serv|client|hospitality|retail|sales/i, name: 'Customer Service', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /time\s*manag|deadline|prioriti|multitask|schedul/i, name: 'Time Management', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /team\s*work|collaborat|cross.?functional|partner/i, name: 'Teamwork', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /adapt|flexib|resilien|change\s*manag/i, name: 'Adaptability', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /creat|innovat|ideation|brainstorm|design\s*think/i, name: 'Creative Thinking', category: 'Soft Skills', type: 'transferable' },
-  { pattern: /conflict\s*resolut|mediat|diplomat/i, name: 'Conflict Resolution', category: 'Soft Skills', type: 'transferable' },
-
-  // Informal skills (community, volunteer, life experience)
-  { pattern: /volunteer|community|nonprofit|charity|civic/i, name: 'Community Engagement', category: 'Soft Skills', type: 'informal' },
-  { pattern: /caregiv|childcare|elder\s*care|family|parenting/i, name: 'Caregiving', category: 'Healthcare', type: 'informal' },
-  { pattern: /bilingual|multilingual|translat|interpret|language/i, name: 'Multilingual Communication', category: 'Soft Skills', type: 'informal' },
-  { pattern: /craft|handmade|artisan|sewing|woodwork|repair/i, name: 'Craftsmanship', category: 'Trades', type: 'informal' },
-  { pattern: /cook|bak|food\s*prep|culinary|kitchen/i, name: 'Culinary Skills', category: 'Hospitality', type: 'informal' },
-  { pattern: /driv|transport|delivery|ride/i, name: 'Transportation', category: 'Logistics', type: 'informal' },
-  { pattern: /garden|farm|agricultur|harvest|landscap/i, name: 'Agriculture & Gardening', category: 'Trades', type: 'informal' },
-  { pattern: /event\s*plan|party|wedding|festival|organiz.*event/i, name: 'Event Planning', category: 'Soft Skills', type: 'informal' },
-];
+const { SKILL_TAXONOMY, evidenceText } = require('./skill-taxonomy');
 
 /**
  * AI Integration Point — extractSkillsFromNarrative
@@ -68,49 +27,45 @@ const SKILL_TAXONOMY = [
  * @returns {Promise<Array<{name: string, category: string, type: string, confidence: number, evidence: string}>>}
  */
 async function extractSkillsFromNarrative(narrative, existingSkillNames) {
-  if (!narrative || narrative.trim().length === 0) {
-    return [];
-  }
+  const text = evidenceText(narrative);
+  if (text.trim().length === 0) return [];
 
   const existingLower = new Set(existingSkillNames.map(s => s.toLowerCase()));
   const discovered = [];
-  const seen = new Set();
 
   for (const entry of SKILL_TAXONOMY) {
-    if (entry.pattern.test(narrative) && !existingLower.has(entry.name.toLowerCase()) && !seen.has(entry.name)) {
-      seen.add(entry.name);
+    if (existingLower.has(entry.name.toLowerCase())) continue;
+    const mentions = [...text.matchAll(new RegExp(entry.pattern, 'gi'))];
+    if (mentions.length === 0) continue;
 
-      // Extract the matching context for evidence
-      const match = narrative.match(entry.pattern);
-      const matchIndex = match ? match.index : 0;
-      const contextStart = Math.max(0, matchIndex - 40);
-      const contextEnd = Math.min(narrative.length, matchIndex + match[0].length + 40);
-      const evidenceSnippet = narrative.substring(contextStart, contextEnd).trim();
+    // Confidence: more mentions are stronger evidence; transferable and
+    // informal skills start slightly lower because the wording is less exact
+    let confidence = 60 + 10 * Math.min(2, mentions.length - 1);
+    if (entry.type === 'transferable') confidence -= 5;
+    if (entry.type === 'informal') confidence -= 10;
 
-      // Confidence: based on how specific the match is and how much context surrounds it
-      let confidence = 60; // base confidence for keyword match
-      // Boost if multiple related terms appear
-      const relatedMatches = narrative.match(new RegExp(entry.pattern, 'gi'));
-      if (relatedMatches && relatedMatches.length > 1) confidence += 10;
-      if (relatedMatches && relatedMatches.length > 2) confidence += 10;
-      // Transferable and informal get slightly lower base confidence
-      if (entry.type === 'transferable') confidence -= 5;
-      if (entry.type === 'informal') confidence -= 10;
-      confidence = Math.min(95, Math.max(30, confidence));
-
-      discovered.push({
-        name: entry.name,
-        category: entry.category,
-        type: entry.type,
-        confidence,
-        evidence: `"...${evidenceSnippet}..."`
-      });
-    }
+    discovered.push({
+      name: entry.name,
+      category: entry.category,
+      type: entry.type,
+      confidence,
+      evidence: snippet(text, mentions[0].index, mentions[0][0].length)
+    });
   }
 
   // Sort by confidence descending
   discovered.sort((a, b) => b.confidence - a.confidence);
   return discovered;
+}
+
+/** The words around a match, cut at word boundaries. */
+function snippet(text, index, length, context = 40) {
+  let start = Math.max(0, index - context);
+  let end = Math.min(text.length, index + length + context);
+  while (start > 0 && /\S/.test(text[start - 1])) start--;
+  while (end < text.length && /\S/.test(text[end])) end++;
+  const words = text.slice(start, end).replace(/\s+/g, ' ').trim();
+  return `"${start > 0 ? '…' : ''}${words}${end < text.length ? '…' : ''}"`;
 }
 
 /**
@@ -123,7 +78,7 @@ function inferTransferableSkills(existingSkillNames) {
 
   // Multiple programming skills → Problem Solving
   const progSkills = namesLower.filter(s =>
-    /javascript|python|java|sql|web|cloud|sap/.test(s)
+    /javascript|python|\bjava\b|database|web development|cloud|\bsap\b/.test(s)
   );
   if (progSkills.length >= 2 && !namesLower.includes('problem solving')) {
     inferred.push({
@@ -136,7 +91,7 @@ function inferTransferableSkills(existingSkillNames) {
   }
 
   // Management + any other skill → Communication
-  if (namesLower.some(s => /lead|manag|project/.test(s)) && !namesLower.includes('communication')) {
+  if (namesLower.some(s => /leadership|project management/.test(s)) && !namesLower.includes('communication')) {
     inferred.push({
       name: 'Communication',
       category: 'Soft Skills',
@@ -147,8 +102,8 @@ function inferTransferableSkills(existingSkillNames) {
   }
 
   // Customer-facing + technical → Adaptability
-  const hasCustomer = namesLower.some(s => /customer|sales|retail|hospitality/.test(s));
-  const hasTechnical = namesLower.some(s => /programming|javascript|python|data|cloud/.test(s));
+  const hasCustomer = namesLower.some(s => /customer service/.test(s));
+  const hasTechnical = namesLower.some(s => /javascript|python|\bjava\b|data|cloud/.test(s));
   if (hasCustomer && hasTechnical && !namesLower.includes('adaptability')) {
     inferred.push({
       name: 'Adaptability',
@@ -199,16 +154,17 @@ async function execute({ workerID, db }) {
   if (existingSkillIDs.length > 0) {
     existingSkills = await SELECT.from(Skills).where({ ID: { in: existingSkillIDs } });
   }
-  const existingSkillNames = existingSkills.map(s => s.name);
+
+  // Skills this agent found earlier are looked at again, so running it twice
+  // gives the same answer instead of "nothing found"
+  const foundEarlier = new Set(existingWorkerSkills.filter(ws => ws.source === 'agent-discovered').map(ws => ws.skill_ID));
+  const statedSkillNames = existingSkills.filter(s => !foundEarlier.has(s.ID)).map(s => s.name);
 
   // 3. Extract skills from narrative (AI integration point)
-  const narrativeSkills = await extractSkillsFromNarrative(
-    worker.backgroundNarrative || '',
-    existingSkillNames
-  );
+  const narrativeSkills = await extractSkillsFromNarrative(worker.backgroundNarrative, statedSkillNames);
 
   // 4. Infer transferable skills from existing skill combinations
-  const allKnownNames = [...existingSkillNames, ...narrativeSkills.map(s => s.name)];
+  const allKnownNames = [...statedSkillNames, ...narrativeSkills.map(s => s.name)];
   const inferredSkills = inferTransferableSkills(allKnownNames);
 
   // 5. Combine all discovered skills
@@ -254,14 +210,16 @@ async function execute({ workerID, db }) {
     const existingLink = await SELECT.one.from(WorkerSkills)
       .where({ worker_ID: workerID, skill_ID: skill.ID });
 
-    if (!existingLink) {
+    const isNew = !existingLink;
+    if (isNew) {
       const wsID = cds.utils.uuid();
       await INSERT.into(WorkerSkills).entries({
         ID: wsID,
         worker_ID: workerID,
         skill_ID: skill.ID,
         proficiency: Math.round(disc.confidence / 20), // map 0-100 to 1-5
-        source: 'agent-discovered'
+        source: 'agent-discovered',
+        evidenceText: disc.evidence.slice(0, 500)
       });
     }
 
@@ -270,7 +228,8 @@ async function execute({ workerID, db }) {
       type: disc.type,
       category: disc.category,
       confidence: disc.confidence,
-      evidence: disc.evidence
+      evidence: disc.evidence,
+      isNew
     });
   }
 
@@ -278,38 +237,47 @@ async function execute({ workerID, db }) {
   const formalCount = persistedSkills.filter(s => s.type === 'formal').length;
   const transferableCount = persistedSkills.filter(s => s.type === 'transferable').length;
   const informalCount = persistedSkills.filter(s => s.type === 'informal').length;
-  const totalExisting = existingSkillNames.length;
-  const totalNew = persistedSkills.length;
+  const totalFound = persistedSkills.length;
+  const totalNew = persistedSkills.filter(s => s.isNew).length;
+  const hasNarrative = !!worker.backgroundNarrative?.trim();
 
-  const avgConfidence = totalNew > 0
-    ? Math.round(persistedSkills.reduce((sum, s) => sum + s.confidence, 0) / totalNew)
-    : 0;
+  // With nothing found, the agent is only sure of itself if the profile
+  // already lists skills; otherwise it has nothing to go on
+  const avgConfidence = totalFound > 0
+    ? Math.round(persistedSkills.reduce((sum, s) => sum + s.confidence, 0) / totalFound)
+    : (statedSkillNames.length > 0 ? 60 : 0);
 
   const flags = [];
-  if (totalNew === 0 && (!worker.backgroundNarrative || worker.backgroundNarrative.trim().length === 0)) {
-    flags.push('no-narrative-provided');
-  }
+  if (!hasNarrative) flags.push('no-narrative-provided');
   if (totalNew === 0) flags.push('no-new-skills-found');
-  if (informalCount > formalCount) flags.push('predominantly-informal');
+  const allTypes = [
+    ...existingSkills.filter(s => !foundEarlier.has(s.ID)).map(s => s.skillType || 'formal'),
+    ...persistedSkills.map(s => s.type)
+  ];
+  if (allTypes.filter(t => t === 'informal').length > allTypes.length / 2) flags.push('predominantly-informal');
   if (avgConfidence < 50) flags.push('low-confidence');
-  const needsReview = flags.includes('low-confidence') || flags.includes('predominantly-informal');
+  const reasons = [];
+  if (flags.includes('low-confidence')) reasons.push('Little evidence of skills. Ask the worker for more detail.');
+  if (flags.includes('predominantly-informal')) reasons.push('Most of the skills found are informal. Confirm them with the worker.');
 
   return {
     status: 'completed',
     outputData: {
-      existingSkillCount: totalExisting,
+      existingSkillCount: statedSkillNames.length,
       discoveredSkills: persistedSkills,
       summary: {
         formal: formalCount,
         transferable: transferableCount,
         informal: informalCount,
-        total: totalNew
+        total: totalFound,
+        new: totalNew
       }
     },
-    resultSummary: `Discovered ${totalNew} skills (${formalCount} formal, ${transferableCount} transferable, ${informalCount} informal) from ${totalExisting} existing`,
+    resultSummary: `Found ${totalFound} skills in the narrative (${formalCount} formal, ${transferableCount} transferable, ${informalCount} informal), ${totalNew} new to the profile`,
     confidence: avgConfidence,
     flags: flags.join(','),
-    requiresHumanReview: needsReview
+    requiresHumanReview: reasons.length > 0,
+    humanReviewNote: reasons.join(' ')
   };
 }
 

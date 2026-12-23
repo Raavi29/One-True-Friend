@@ -6,12 +6,14 @@
  * 
  * AI Integration Boundary:
  *   - The `analyzeMarketFit` function is the LLM integration point.
- *   - Currently uses deterministic keyword overlap scoring.
+ *   - Currently scores the share of a job's requirements the worker already meets.
  *   - To connect an LLM: replace `analyzeMarketFit` body with a prompt
  *     that asks the model to score job-skill alignment and market trends.
  *   - Input contract:  { workerSkills: string[], jobs: Job[] }
  *   - Output contract: { opportunities: ScoredOpportunity[], marketInsights: string[] }
  */
+const { matchRequirements } = require('./skill-taxonomy');
+const { loadWorkerSkills } = require('./worker-skills');
 
 /**
  * AI Integration Point — analyzeMarketFit
@@ -21,61 +23,27 @@
  * @returns {Promise<{opportunities: Array, marketInsights: string[]}>}
  */
 async function analyzeMarketFit(workerSkills, jobs) {
-  const workerSkillNames = workerSkills.map(s => s.name.toLowerCase());
   const opportunities = [];
 
   for (const job of jobs) {
     if (job.status !== 'open') continue;
 
-    // Build searchable text from job
-    const jobText = `${job.title} ${job.description || ''} ${job.requiredSkills || ''}`.toLowerCase();
+    // Fit = share of what the job asks for that the worker can already do.
+    // Extra skills never lower it.
+    const requirements = matchRequirements(workerSkills, job);
+    const met = requirements.filter(r => r.skill);
+    if (met.length === 0) continue;
 
-    // Score: how many worker skills match the job text
-    let matchCount = 0;
-    const matchedSkills = [];
-    const missingSkills = [];
-
-    for (const ws of workerSkills) {
-      const skillLower = ws.name.toLowerCase();
-      // Check if skill name or related terms appear in job text
-      const skillWords = skillLower.split(/\s+/);
-      const matches = skillWords.some(word => word.length > 2 && jobText.includes(word));
-      if (matches) {
-        matchCount++;
-        matchedSkills.push(ws.name);
-      }
-    }
-
-    // Also check what the job requires that the worker doesn't have
-    if (job.requiredSkills) {
-      const requiredTokens = job.requiredSkills.split(/[,;|]+/).map(s => s.trim().toLowerCase());
-      for (const req of requiredTokens) {
-        if (req.length < 2) continue;
-        const workerHas = workerSkillNames.some(ws => ws.includes(req) || req.includes(ws));
-        if (!workerHas) {
-          missingSkills.push(req);
-        }
-      }
-    }
-
-    const totalSkills = workerSkills.length || 1;
-    const fitScore = Math.round((matchCount / totalSkills) * 100);
-    // Boost score if job title words match any skill
-    const titleWords = job.title.toLowerCase().split(/\s+/);
-    const titleBoost = titleWords.some(tw => workerSkillNames.some(ws => ws.includes(tw))) ? 15 : 0;
-    const finalScore = Math.min(100, fitScore + titleBoost);
-
-    if (finalScore > 0) {
-      opportunities.push({
-        jobID: job.ID,
-        jobTitle: job.title,
-        employerName: job.employerName || 'Unknown',
-        fitScore: finalScore,
-        matchedSkills,
-        missingSkills: missingSkills.slice(0, 5),
-        demandSignal: finalScore >= 60 ? 'high' : finalScore >= 30 ? 'medium' : 'low'
-      });
-    }
+    const fitScore = Math.round(met.reduce((sum, r) => sum + r.strength, 0) / requirements.length * 100);
+    opportunities.push({
+      jobID: job.ID,
+      jobTitle: job.title,
+      employerName: job.employerName || 'Unknown',
+      fitScore,
+      matchedSkills: [...new Set(met.map(r => r.skill.name))],
+      missingSkills: requirements.filter(r => !r.skill).map(r => r.requirement),
+      demandSignal: fitScore >= 60 ? 'high' : fitScore >= 30 ? 'medium' : 'low'
+    });
   }
 
   // Sort by fit score descending
@@ -114,26 +82,10 @@ async function analyzeMarketFit(workerSkills, jobs) {
  * Main agent execution function.
  */
 async function execute({ workerID, jobID, db }) {
-  const { WorkerProfiles, WorkerSkills, Skills, Jobs, Employers } = db.entities('One_True_Friend_Win');
+  const { Jobs, Employers } = db.entities('One_True_Friend_Win');
 
   // 1. Load worker's skills
-  const workerSkillLinks = await SELECT.from(WorkerSkills)
-    .where({ worker_ID: workerID });
-
-  const skillIDs = workerSkillLinks.map(ws => ws.skill_ID);
-  let skills = [];
-  if (skillIDs.length > 0) {
-    skills = await SELECT.from(Skills).where({ ID: { in: skillIDs } });
-  }
-
-  const workerSkills = workerSkillLinks.map(ws => {
-    const skill = skills.find(s => s.ID === ws.skill_ID);
-    return {
-      name: skill ? skill.name : 'Unknown',
-      type: skill ? (skill.skillType || 'formal') : 'formal',
-      proficiency: ws.proficiency || 3
-    };
-  });
+  const workerSkills = await loadWorkerSkills(workerID, db);
 
   if (workerSkills.length === 0) {
     return {

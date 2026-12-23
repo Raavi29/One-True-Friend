@@ -12,8 +12,6 @@
  *   - Input contract:  { orchestrationContext: object, previousAgentOutputs: object }
  *   - Output contract: { violations: Violation[], warnings: Warning[], passed: boolean }
  */
-const cds = require('@sap/cds');
-
 // ─── Compliance rules ───────────────────────────────────────────────
 const COMPLIANCE_RULES = [
   {
@@ -22,7 +20,7 @@ const COMPLIANCE_RULES = [
     category: 'data-governance',
     check: (ctx) => {
       // Worker profile must be in 'active' status (implies consent)
-      if (ctx.workerProfile && ctx.workerProfile.status !== 'active') {
+      if (ctx.workerProfile?.status !== 'active') {
         return { passed: false, message: 'Worker profile is not active — consent may not be given' };
       }
       return { passed: true };
@@ -161,61 +159,25 @@ async function evaluateCompliance(context) {
 /**
  * Main agent execution function.
  */
-async function execute({ workerID, jobID, db, previousOutputs }) {
-  const { WorkerProfiles, WorkerSkills, AgentRuns } = db.entities('One_True_Friend_Win');
+async function execute({ workerID, db, previousOutputs }) {
+  const { WorkerProfiles, WorkerSkills } = db.entities('One_True_Friend_Win');
 
   // 1. Build compliance context from previous agent outputs
   const worker = await SELECT.one.from(WorkerProfiles).where({ ID: workerID });
   const workerSkillCount = await SELECT.from(WorkerSkills).where({ worker_ID: workerID }).columns('ID');
 
+  const outputs = previousOutputs || {};
   const context = {
     workerProfile: worker,
     workerSkillCount: workerSkillCount.length,
-    completedAgents: [],
-    agentConfidences: []
+    // An agent that failed has run but not completed, so AUDIT-001 must see it
+    completedAgents: Object.keys(outputs).filter(name => outputs[name].status === 'completed'),
+    agentConfidences: Object.entries(outputs)
+      .filter(([, output]) => output.status === 'completed')
+      .map(([name, output]) => ({ name, confidence: output.confidence || 0 })),
+    inclusiveMatchingOutput: outputs.InclusiveMatching?.outputData,
+    employerReadinessOutput: outputs.EmployerReadiness?.outputData
   };
-
-  // Extract outputs from previous agents in this orchestration
-  if (previousOutputs) {
-    if (previousOutputs.SkillsDiscovery) {
-      context.completedAgents.push('SkillsDiscovery');
-      context.agentConfidences.push({
-        name: 'SkillsDiscovery',
-        confidence: previousOutputs.SkillsDiscovery.confidence || 0
-      });
-    }
-    if (previousOutputs.MarketIntelligence) {
-      context.completedAgents.push('MarketIntelligence');
-      context.marketIntelligenceOutput = previousOutputs.MarketIntelligence.outputData || {};
-      context.agentConfidences.push({
-        name: 'MarketIntelligence',
-        confidence: previousOutputs.MarketIntelligence.confidence || 0
-      });
-    }
-    if (previousOutputs.LearningPathway) {
-      context.completedAgents.push('LearningPathway');
-      context.agentConfidences.push({
-        name: 'LearningPathway',
-        confidence: previousOutputs.LearningPathway.confidence || 0
-      });
-    }
-    if (previousOutputs.InclusiveMatching) {
-      context.completedAgents.push('InclusiveMatching');
-      context.inclusiveMatchingOutput = previousOutputs.InclusiveMatching.outputData || {};
-      context.agentConfidences.push({
-        name: 'InclusiveMatching',
-        confidence: previousOutputs.InclusiveMatching.confidence || 0
-      });
-    }
-    if (previousOutputs.EmployerReadiness) {
-      context.completedAgents.push('EmployerReadiness');
-      context.employerReadinessOutput = previousOutputs.EmployerReadiness.outputData || {};
-      context.agentConfidences.push({
-        name: 'EmployerReadiness',
-        confidence: previousOutputs.EmployerReadiness.confidence || 0
-      });
-    }
-  }
 
   // 2. Evaluate compliance (AI integration point)
   const result = await evaluateCompliance(context);
@@ -237,7 +199,7 @@ async function execute({ workerID, jobID, db, previousOutputs }) {
     flags: flags.join(','),
     requiresHumanReview: needsReview,
     humanReviewNote: needsReview
-      ? `Compliance violations: ${result.violations.map(v => v.ruleID).join(', ')}`
+      ? `Compliance violations: ${result.violations.map(v => `${v.ruleID} ${v.message}`).join('; ')}`.slice(0, 1000)
       : ''
   };
 }
