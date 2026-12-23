@@ -1,43 +1,89 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mvc:View
-    xmlns:mvc="sap.ui.core.mvc"
-    xmlns="sap.m"
-    controllerName="com.career.orchestrator.controller.CreateOpportunity">
-    <Page showNavButton="true" navButtonPress="onNavBack" title="Create Opportunity">
-        <content>
-            <VBox class="sapUiSmallMargin">
-                <Label text="Opportunity Title" labelFor="opportunityTitle" />
-                <Input id="opportunityTitle" value="{opportunity>/title}" />
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	xmlns:f="sap.ui.layout.form"
+	core:require="{ formatter: 'com/career/orchestrator/model/formatter' }"
+	controllerName="com.career.orchestrator.controller.CreateOpportunity">
+	<Page showNavButton="true" navButtonPress=".onNavBack" title="{i18n>createOpportunityTitle}">
+		<content>
+			<Panel headerText="{i18n>opportunityDetails}" visible="{= !${opportunity>/talent} }" busy="{opportunity>/busy}">
+				<f:SimpleForm editable="true" layout="ResponsiveGridLayout"
+					labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12"
+					columnsXL="2" columnsL="2" columnsM="1">
+					<core:Title text="{i18n>groupJob}" />
+					<Label text="{i18n>employerLabel}" required="true" labelFor="employer" />
+					<Select id="employer" selectedKey="{opportunity>/employerID}" forceSelection="false" items="{path: '/Employers', sorter: {path: 'name'}}">
+						<core:Item key="{ID}" text="{name}" />
+					</Select>
+					<Label text="{i18n>fieldTitle}" required="true" labelFor="opportunityTitle" />
+					<Input id="opportunityTitle" value="{opportunity>/form/title}" maxLength="100" />
+					<Label text="{i18n>fieldDescription}" labelFor="description" />
+					<TextArea id="description" value="{opportunity>/form/description}" rows="4" maxLength="1000" />
+					<Label text="{i18n>colRequiredSkills}" labelFor="requiredSkills" />
+					<Input id="requiredSkills" value="{opportunity>/form/requiredSkills}" maxLength="500" placeholder="{i18n>requiredSkillsHint}" />
+					<Label text="{i18n>fieldProficiency}" labelFor="requiredProficiency" />
+					<StepInput id="requiredProficiency" value="{opportunity>/form/requiredProficiency}" min="1" max="5" width="8rem" />
+					<Label text="{i18n>colOpenings}" labelFor="openings" />
+					<StepInput id="openings" value="{opportunity>/form/openings}" min="1" max="1000" width="8rem" />
 
-                <Label text="Description" labelFor="description" />
-                <TextArea id="description" value="{opportunity>/description}" rows="4" />
+					<core:Title text="{i18n>groupConditions}" />
+					<Label text="{i18n>fieldLocation}" labelFor="location" />
+					<Input id="location" value="{opportunity>/form/location}" maxLength="200" />
+					<Label text="{i18n>fieldDeadline}" labelFor="deadline" />
+					<DatePicker id="deadline" value="{opportunity>/form/deadline}" valueFormat="yyyy-MM-dd" displayFormat="medium" />
+					<Label text="{i18n>fieldAvailability}" labelFor="availability" />
+					<Input id="availability" value="{opportunity>/form/availability}" maxLength="200" />
+					<Label text="{i18n>fieldWorkConditions}" labelFor="workConditions" />
+					<TextArea id="workConditions" value="{opportunity>/form/workConditions}" rows="3" maxLength="1000" />
+					<Label text="{i18n>fieldPay}" labelFor="payInformation" />
+					<Input id="payInformation" value="{opportunity>/form/payInformation}" maxLength="200" />
+				</f:SimpleForm>
+				<Button id="analyzeButton" text="{i18n>analyzeAndFindTalent}" press=".onAnalyzeAndFindTalent" type="Emphasized" class="sapUiSmallMarginTop" />
+			</Panel>
 
-                <Label text="Required Skills" labelFor="requiredSkills" />
-                <Input id="requiredSkills" value="{opportunity>/requiredSkills}" />
-
-                <Label text="Required Proficiency" labelFor="requiredProficiency" />
-                <Input id="requiredProficiency" value="{opportunity>/requiredProficiency}" />
-
-                <Label text="Quantity/Capacity" labelFor="quantity" />
-                <Input id="quantity" value="{opportunity>/quantity}" type="Number" />
-
-                <Label text="Location" labelFor="location" />
-                <Input id="location" value="{opportunity>/location}" />
-
-                <Label text="Deadline" labelFor="deadline" />
-                <DatePicker id="deadline" value="{opportunity>/deadline}" />
-
-                <Label text="Availability Requirements" labelFor="availabilityRequirements" />
-                <Input id="availabilityRequirements" value="{opportunity>/availabilityRequirements}" />
-
-                <Label text="Work Conditions" labelFor="workConditions" />
-                <TextArea id="workConditions" value="{opportunity>/workConditions}" rows="3" />
-
-                <Label text="Payment Information" labelFor="paymentInformation" />
-                <Input id="paymentInformation" value="{opportunity>/paymentInformation}" />
-
-                <Button text="Analyze & Find Talent" press="onAnalyzeAndFindTalent" type="Emphasized" />
-            </VBox>
-        </content>
-    </Page>
+			<VBox id="talentResult" visible="{= !!${opportunity>/talent} }">
+				<Panel>
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title text="{opportunity>/talent/jobTitle}" />
+							<ToolbarSpacer />
+							<Button text="{i18n>newOpportunity}" press=".onNewOpportunity" />
+						</OverflowToolbar>
+					</headerToolbar>
+					<ObjectStatus title="{i18n>kpiReadiness}" text="{path: 'opportunity>/talent/readinessScore', formatter: 'formatter.percent'}"
+						state="{path: 'opportunity>/talent/readinessScore', formatter: 'formatter.scoreState'}" class="sapUiSmallMarginBottom" />
+					<MessageStrip type="Success" showIcon="true" text="{i18n>noFindings}" visible="{= (${opportunity>/talent/biasFindings} || []).length === 0 }" />
+					<VBox items="{path: 'opportunity>/talent/biasFindings', templateShareable: false}">
+						<MessageStrip showIcon="true" class="sapUiTinyMarginBottom"
+							type="{path: 'opportunity>severity', formatter: 'formatter.severityState'}"
+							text="&quot;{opportunity>matchedText}&quot;: {opportunity>suggestion}" />
+					</VBox>
+				</Panel>
+				<Panel headerText="{i18n>rankedWorkers}" class="sapUiSmallMarginTop">
+					<Table id="candidatesTable" items="{opportunity>/talent/candidates}" noDataText="{i18n>noCandidates}">
+						<columns>
+							<Column><Text text="{i18n>workerLabel}" /></Column>
+							<Column width="7rem"><Text text="{i18n>colScore}" /></Column>
+							<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colFormalOnly}" /></Column>
+							<Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colMeets}" /></Column>
+							<Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colMissing}" /></Column>
+							<Column width="9rem" />
+						</columns>
+						<items>
+							<ColumnListItem>
+								<ObjectIdentifier title="{opportunity>name}" text="{opportunity>profileID}" />
+								<ObjectNumber number="{opportunity>score}" unit="%" state="{path: 'opportunity>score', formatter: 'formatter.scoreState'}" />
+								<ObjectNumber number="{opportunity>formalOnlyScore}" unit="%" emphasized="false" />
+								<Text text="{path: 'opportunity>matchedSkills', formatter: 'formatter.list'}" />
+								<Text text="{path: 'opportunity>missingSkills', formatter: 'formatter.list'}" />
+								<Button text="{i18n>runAgents}" press=".onRunAgents" />
+							</ColumnListItem>
+						</items>
+					</Table>
+				</Panel>
+			</VBox>
+		</content>
+	</Page>
 </mvc:View>

@@ -1,23 +1,126 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mvc:View
-    xmlns:mvc="sap.ui.core.mvc"
-    xmlns="sap.m"
-    controllerName="com.career.orchestrator.controller.EmployerDashboard">
-    <Page showNavButton="true" navButtonPress="onNavBack" title="Employer Dashboard">
-        <content>
-            <VBox class="sapUiSmallMargin">
-                <Text text="Active Opportunities: {employer>/activeOpportunities}" />
-                <Text text="Open Workforce Requirements: {employer>/openWorkforceRequirements}" />
-                <Text text="Recommended Matches: {employer>/recommendedMatches}" />
-                <Text text="Fulfilment Progress: {employer>/fulfilmentProgress}" />
-                <Text text="Employer Readiness Score: {employer>/readinessScore}" />
-                <Text text="Bias Audit Alerts: {employer>/biasAuditAlerts}" />
-                <Text text="Compliance Review Alerts: {employer>/complianceReviewAlerts}" />
-                <Button text="Create Opportunity" press="onCreateOpportunity" />
-                <Button text="View Matches" press="onViewMatches" />
-                <Button text="Review Bias Audit" press="onReviewBiasAudit" />
-                <Button text="Review Opportunity Status" press="onReviewOpportunityStatus" />
-            </VBox>
-        </content>
-    </Page>
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core"
+	core:require="{ formatter: 'com/career/orchestrator/model/formatter' }"
+	controllerName="com.career.orchestrator.controller.EmployerDashboard">
+	<Page showNavButton="true" navButtonPress=".onNavBack" title="{i18n>employerDashboardTitle}">
+		<headerContent>
+			<Button id="createOpportunityButton" text="{i18n>createOpportunityTitle}" type="Emphasized" press=".onCreateOpportunity" />
+		</headerContent>
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Label text="{i18n>employerLabel}" labelFor="employerSelect" />
+				<Select id="employerSelect" selectedKey="{employer>/employerID}" width="20rem"
+					items="{path: '/Employers', sorter: {path: 'name'}}">
+					<core:Item key="{ID}" text="{name}" />
+				</Select>
+
+				<HBox wrap="Wrap" class="sapUiSmallMarginTop">
+					<GenericTile header="{i18n>kpiOpportunities}" press=".onTilePress" app:tab="jobs" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent footer="{employer>/figures/openPositions} {i18n>kpiPositionsOpen}"><NumericContent value="{employer>/figures/activeOpportunities}" withMargin="false" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>kpiMatches}" press=".onTilePress" app:tab="matches" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent footer="{employer>/figures/runsAwaitingReview} {i18n>kpiRunsAwaiting}"><NumericContent value="{employer>/figures/recommendedMatches}" withMargin="false" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>kpiFulfilment}" press=".onTilePress" app:tab="matches" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent footer="{i18n>kpiFulfilmentText}"><NumericContent value="{employer>/figures/fulfilmentPercent}" scale="%" withMargin="false" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>kpiReadiness}" press=".onTilePress" app:tab="bias" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent footer="{i18n>kpiReadinessText}"><NumericContent value="{employer>/figures/readinessScore}" scale="%"
+							valueColor="{= ${employer>/figures/readinessScore} >= 70 ? 'Good' : 'Critical' }" withMargin="false" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>kpiBias}" press=".onTilePress" app:tab="bias" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent footer="{i18n>kpiBiasText}"><NumericContent value="{employer>/figures/openBiasFlags}"
+							valueColor="{= ${employer>/figures/openBiasFlags} > 0 ? 'Critical' : 'Good' }" withMargin="false" /></TileContent>
+					</GenericTile>
+				</HBox>
+
+				<IconTabBar id="tabs" expandable="false" class="sapUiSmallMarginTop sapUiResponsiveContentPadding">
+					<items>
+						<IconTabFilter text="{i18n>tabOpportunities}" key="jobs">
+							<Table id="jobsTable" items="{path: '/Jobs', suspended: true, sorter: {path: 'createdAt', descending: true}}" noDataText="{i18n>noJobs}">
+								<columns>
+									<Column><Text text="{i18n>colJob}" /></Column>
+									<Column width="7rem"><Text text="{i18n>colStatus}" /></Column>
+									<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colOpenings}" /></Column>
+									<Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colRequiredSkills}" /></Column>
+									<Column width="9rem" />
+								</columns>
+								<items>
+									<ColumnListItem>
+										<ObjectIdentifier title="{title}" text="{location}" />
+										<ObjectStatus text="{status}" state="{path: 'status', formatter: 'formatter.statusState'}" />
+										<Text text="{openings}" />
+										<Text text="{requiredSkills}" />
+										<Button text="{i18n>findTalent}" press=".onFindTalent" />
+									</ColumnListItem>
+								</items>
+							</Table>
+						</IconTabFilter>
+						<IconTabFilter text="{i18n>tabMatches}" key="matches">
+							<Table id="matchesTable" items="{path: '/Applications', suspended: true, sorter: {path: 'matchScore', descending: true}}" noDataText="{i18n>noApplications}">
+								<columns>
+									<Column><Text text="{i18n>workerLabel}" /></Column>
+									<Column><Text text="{i18n>colJob}" /></Column>
+									<Column width="7rem"><Text text="{i18n>colScore}" /></Column>
+									<Column width="11rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colStatus}" /></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<ObjectIdentifier title="{worker/user/name}" text="{worker/workerProfilesID}" />
+										<Text text="{job/title}" />
+										<ObjectNumber number="{matchScore}" unit="%" state="{path: 'matchScore', formatter: 'formatter.scoreState'}" />
+										<Select selectedKey="{path: 'status', mode: 'OneWay'}" change=".onApplicationStatusChange">
+											<core:Item key="submitted" text="{i18n>statusSubmitted}" enabled="false" />
+											<core:Item key="matched" text="{i18n>statusMatched}" />
+											<core:Item key="interview" text="{i18n>statusInterview}" />
+											<core:Item key="hired" text="{i18n>statusHired}" />
+											<core:Item key="rejected" text="{i18n>statusRejected}" />
+										</Select>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</IconTabFilter>
+						<IconTabFilter text="{i18n>tabBias}" key="bias">
+							<Table id="flagsTable" items="{path: '/BiasFlags', suspended: true, sorter: [{path: 'status', descending: true}, {path: 'ID'}]}" noDataText="{i18n>noFindings}">
+								<columns>
+									<Column><Text text="{i18n>colWording}" /></Column>
+									<Column width="7rem"><Text text="{i18n>colSeverity}" /></Column>
+									<Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>colSuggestion}" /></Column>
+									<Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colDecision}" /></Column>
+									<Column width="13rem" minScreenWidth="Tablet" demandPopin="true" />
+								</columns>
+								<items>
+									<ColumnListItem>
+										<ObjectIdentifier title="{matchedText}" text="{job/title}" />
+										<ObjectStatus text="{severity}" state="{path: 'severity', formatter: 'formatter.severityState'}" />
+										<Text text="{suggestion}" />
+										<ObjectStatus text="{status}" state="{path: 'status', formatter: 'formatter.statusState'}" tooltip="{reviewNote}" />
+										<HBox visible="{= %{status} === 'open' }">
+											<Button text="{i18n>confirmFlag}" press=".onConfirmFlag" class="sapUiTinyMarginEnd" />
+											<Button text="{i18n>dismissFlag}" press=".onDismissFlag" type="Transparent" />
+										</HBox>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</IconTabFilter>
+					</items>
+				</IconTabBar>
+			</VBox>
+		</content>
+		<dependents>
+			<Dialog id="dismissDialog" title="{i18n>dismissTitle}" contentWidth="24rem">
+				<VBox class="sapUiSmallMargin">
+					<Label text="{i18n>dismissReason}" required="true" labelFor="dismissNote" />
+					<Input id="dismissNote" value="{employer>/dismissNote}" valueLiveUpdate="true" maxLength="1000" />
+				</VBox>
+				<beginButton>
+					<Button text="{i18n>dismissFlag}" type="Emphasized" enabled="{= !!${employer>/dismissNote} }" press=".onDismissConfirmed" />
+				</beginButton>
+				<endButton><Button text="{i18n>cancel}" press=".onDismissCancelled" /></endButton>
+			</Dialog>
+		</dependents>
+	</Page>
 </mvc:View>

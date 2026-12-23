@@ -4,7 +4,11 @@
 	"sap.app": {
 		"id": "com.career.orchestrator",
 		"type": "application",
-		"i18n": "i18n/i18n.properties",
+		"i18n": {
+			"bundleUrl": "i18n/i18n.properties",
+			"supportedLocales": [""],
+			"fallbackLocale": ""
+		},
 		"title": "{{appTitle}}",
 		"description": "{{appDescription}}",
 		"applicationVersion": {
@@ -12,7 +16,7 @@
 		},
 		"dataSources": {
 			"default": {
-				"uri": "/odata/v4/one_True_Friend_WinSrv/",
+				"uri": "/service/one_True_Friend_Win/",
 				"type": "OData",
 				"settings": {
 					"odataVersion": "4.0"
@@ -46,7 +50,8 @@
 			"minUI5Version": "1.151.0",
 			"libs": {
 				"sap.ui.core": {},
-				"sap.m": {}
+				"sap.m": {},
+				"sap.ui.layout": {}
 			}
 		},
 
@@ -64,6 +69,8 @@
 				"type": "sap.ui.model.resource.ResourceModel",
 				"settings": {
 					"bundleName": "com.career.orchestrator.i18n.i18n",
+					"supportedLocales": [""],
+					"fallbackLocale": "",
 					"async": true
 				}
 			},
@@ -99,12 +106,12 @@
 					"target": "employerDashboard"
 				},
 				{
-					"pattern": "createOpportunity",
+					"pattern": "createOpportunity:?query:",
 					"name": "createOpportunity",
 					"target": "createOpportunity"
 				},
 				{
-					"pattern": "careerOrchestrator",
+					"pattern": "careerOrchestrator:?query:",
 					"name": "careerOrchestrator",
 					"target": "careerOrchestrator"
 				}

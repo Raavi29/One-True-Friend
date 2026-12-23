@@ -1,198 +1,105 @@
 import BaseController from "./BaseController";
-import History from "sap/ui/core/routing/History";
-import UIComponent from "sap/ui/core/UIComponent";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
-import Event from "sap/ui/base/Event";
+import { ListBase$SelectionChangeEvent } from "sap/m/ListBase";
+import { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import { AgentRun, Orchestration, toView } from "../model/orchestration";
+
+const EMPTY_RUN = { ...toView({ ID: "", status: "" }), selectedAgent: null as AgentRun };
 
 /**
- * Career Orchestrator controller.
- *
- * Invokes the backend orchestration pipeline (unbound OData V4 action
- * `runOrchestration`) and displays live agent execution status in the
- * timeline / table.
- *
- * Backend contract:
- *   - Action:   POST  /odata/v4/one_True_Friend_WinSrv/runOrchestration
- *               Body: { workerID: UUID, jobID: UUID | null }
- *               Returns: OrchestrationRuns with expanded agentRuns
- *   - Function: GET   /odata/v4/one_True_Friend_WinSrv/getOrchestrationStatus(...)
- *               Returns: OrchestrationRuns with agentRuns + parsed output
+ * Runs the agent pipeline for a worker and an optional target job, shows what
+ * each agent found, and lets a person approve or reject a run that needs a review.
  *
  * @namespace com.career.orchestrator.controller
  */
 export default class CareerOrchestrator extends BaseController {
+	public onInit(): void {
+		this.setModel(new JSONModel({ ...EMPTY_RUN, workerID: "", jobID: "", note: "", running: false }), "orchestration");
+		this.getRouter().getRoute("careerOrchestrator").attachPatternMatched((event) => this.onRouteMatched(event));
+	}
 
-    private static readonly AGENT_SEQUENCE = [
-        "SkillsDiscovery",
-        "MarketIntelligence",
-        "LearningPathway",
-        "InclusiveMatching",
-        "EmployerReadiness",
-        "Compliance"
-    ];
+	private getState(): JSONModel {
+		return this.getModel("orchestration") as JSONModel;
+	}
 
-    public onInit(): void {
-        const router = UIComponent.getRouterFor(this);
-        router.getRoute("careerOrchestrator")!.attachPatternMatched(this.onRouteMatched, this);
+	/** Other pages link here with a worker and a job already chosen. */
+	private onRouteMatched(event: Route$PatternMatchedEvent): void {
+		const query = (event.getParameter("arguments") as { "?query"?: { worker?: string; job?: string } })["?query"];
+		if (query?.worker) this.getState().setProperty("/workerID", query.worker);
+		if (query?.job) this.getState().setProperty("/jobID", query.job);
+	}
 
-        // Local view-scoped model tracks the currently-viewed orchestration
-        const orchestrationModel = new JSONModel({
-            workerID: null,
-            jobID: null,
-            orchestrationID: null,
-            status: null,
-            currentAgent: null,
-            startedAt: null,
-            completedAt: null,
-            agentRuns: [],
-            progressPercent: 0,
-            progressLabel: "",
-            running: false,
-            selectedAgent: null
-        });
-        this.getView()!.setModel(orchestrationModel, "orchestration");
-    }
+	public async onRunOrchestration(): Promise<void> {
+		const { workerID, jobID } = this.getState().getData() as { workerID: string; jobID: string };
+		if (!workerID) {
+			MessageBox.warning(await this.getText("selectWorkerFirst"));
+			return;
+		}
+		this.getState().setData(EMPTY_RUN, true);
+		await this.update(() => this.callService<Orchestration>("runOrchestration", { workerID, jobID }));
+	}
 
-    public onNavBack(): void {
-        const sPreviousHash = History.getInstance().getPreviousHash();
-        if (sPreviousHash !== undefined) {
-            window.history.go(-1);
-        } else {
-            this.getRouter().navTo("main", {}, undefined, true);
-        }
-    }
+	public async onRefreshStatus(): Promise<void> {
+		await this.update(() => this.loadStatus());
+	}
 
-    private onRouteMatched(): void {
-        // Nothing to do — data is loaded by the OData model as ComboBoxes bind.
-    }
+	/** Run the selected agent again, for example after the worker added detail to their narrative. */
+	public async onRerunAgent(): Promise<void> {
+		const agentName = this.getState().getProperty("/selectedAgent/agentName") as string;
+		await this.update(async () => {
+			await this.callService("runSingleAgent", { orchestrationID: this.getOrchestrationID(), agentName });
+			return this.loadStatus();
+		});
+		const rerun = (this.getState().getProperty("/agentRuns") as AgentRun[]).find((run) => run.agentName === agentName);
+		this.getState().setProperty("/selectedAgent", rerun);
+	}
 
-    /**
-     * Trigger a full orchestration run against the backend.
-     */
-    public async onRunOrchestration(): Promise<void> {
-        const model = this.getView()!.getModel("orchestration") as JSONModel;
-        const data = model.getData();
+	public async onApprove(): Promise<void> {
+		await this.review("approved");
+	}
 
-        if (!data.workerID) {
-            MessageBox.warning("Please select a worker before running the orchestration.");
-            return;
-        }
+	public async onReject(): Promise<void> {
+		if (!(this.getState().getProperty("/note") as string)?.trim()) {
+			MessageBox.warning(await this.getText("rejectionNeedsNote"));
+			return;
+		}
+		await this.review("rejected");
+	}
 
-        model.setProperty("/running", true);
-        model.setProperty("/status", "running");
-        model.setProperty("/agentRuns", []);
-        model.setProperty("/orchestrationID", null);
-        model.setProperty("/selectedAgent", null);
-        model.setProperty("/progressPercent", 0);
-        model.setProperty("/progressLabel", "Starting…");
+	public onAgentSelected(event: ListBase$SelectionChangeEvent): void {
+		const item = event.getParameter("listItem");
+		this.getState().setProperty("/selectedAgent", item.getBindingContext("orchestration").getObject());
+	}
 
-        try {
-            const oDataModel = this.getView()!.getModel() as ODataModel;
-            const actionBinding = oDataModel.bindContext("/runOrchestration(...)");
-            actionBinding.setParameter("workerID", data.workerID);
-            if (data.jobID) actionBinding.setParameter("jobID", data.jobID);
+	private getOrchestrationID(): string {
+		return this.getState().getProperty("/orchestrationID") as string;
+	}
 
-            await actionBinding.invoke();
-            const result: any = actionBinding.getBoundContext().getObject();
+	private loadStatus(): Promise<Orchestration> {
+		return this.callService<Orchestration>("getOrchestrationStatus", { orchestrationID: this.getOrchestrationID() });
+	}
 
-            // Result is the OrchestrationRuns entity — we now have an ID.
-            const orchestrationID = result?.ID;
-            if (!orchestrationID) {
-                throw new Error("Backend returned no orchestration ID");
-            }
-            model.setProperty("/orchestrationID", orchestrationID);
-            MessageToast.show("Orchestration launched");
+	private async review(decision: string): Promise<void> {
+		const note = this.getState().getProperty("/note") as string;
+		await this.update(() =>
+			this.callService<Orchestration>("completeReview", { orchestrationID: this.getOrchestrationID(), decision, note })
+		);
+		this.getState().setProperty("/note", "");
+	}
 
-            // Fetch the full status (with agent runs) from the function import
-            await this.loadOrchestrationStatus(orchestrationID);
-        } catch (err) {
-            const msg = (err as Error)?.message || String(err);
-            MessageBox.error(`Orchestration failed: ${msg}`);
-            model.setProperty("/status", "failed");
-        } finally {
-            model.setProperty("/running", false);
-        }
-    }
-
-    /**
-     * Refresh the current orchestration status from the backend.
-     */
-    public async onRefreshStatus(): Promise<void> {
-        const model = this.getView()!.getModel("orchestration") as JSONModel;
-        const orchestrationID = model.getProperty("/orchestrationID");
-        if (!orchestrationID) return;
-        await this.loadOrchestrationStatus(orchestrationID);
-        MessageToast.show("Status refreshed");
-    }
-
-    /**
-     * Load the OrchestrationRun record + expanded agent runs from the
-     * `getOrchestrationStatus` function import.
-     */
-    private async loadOrchestrationStatus(orchestrationID: string): Promise<void> {
-        const oDataModel = this.getView()!.getModel() as ODataModel;
-        const fnBinding = oDataModel.bindContext(
-            `/getOrchestrationStatus(orchestrationID=${orchestrationID})`
-        );
-        await fnBinding.requestObject();
-        const result: any = fnBinding.getBoundContext().getObject();
-
-        this.applyOrchestrationResult(result);
-    }
-
-    /**
-     * Apply a status response to the view model.
-     */
-    private applyOrchestrationResult(result: any): void {
-        const model = this.getView()!.getModel("orchestration") as JSONModel;
-
-        const agentRuns = Array.isArray(result?.agentRuns) ? [...result.agentRuns] : [];
-
-        // Sort by pipeline order for deterministic display
-        agentRuns.sort((a: any, b: any) => {
-            const ai = CareerOrchestrator.AGENT_SEQUENCE.indexOf(a.agentName);
-            const bi = CareerOrchestrator.AGENT_SEQUENCE.indexOf(b.agentName);
-            return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
-        });
-
-        // Pre-parse outputData JSON for the detail pane
-        for (const run of agentRuns) {
-            try {
-                const parsed = run.outputData ? JSON.parse(run.outputData) : {};
-                run.outputDataPretty = JSON.stringify(parsed, null, 2);
-            } catch {
-                run.outputDataPretty = run.outputData || "";
-            }
-        }
-
-        const total = CareerOrchestrator.AGENT_SEQUENCE.length;
-        const done = agentRuns.filter((r: any) =>
-            r.status === "completed" || r.status === "failed"
-        ).length;
-        const progressPercent = Math.round((done / total) * 100);
-
-        model.setProperty("/orchestrationID", result?.ID);
-        model.setProperty("/status", result?.status || "pending");
-        model.setProperty("/currentAgent", result?.currentAgent || "");
-        model.setProperty("/startedAt", result?.startedAt || "");
-        model.setProperty("/completedAt", result?.completedAt || "");
-        model.setProperty("/agentRuns", agentRuns);
-        model.setProperty("/progressPercent", progressPercent);
-        model.setProperty("/progressLabel", `${done} / ${total} agents complete`);
-    }
-
-    /**
-     * Show the details panel for the agent selected in the table.
-     */
-    public onAgentSelected(event: Event): void {
-        const item = (event.getParameters() as any).listItem;
-        if (!item) return;
-        const ctx = item.getBindingContext("orchestration");
-        if (!ctx) return;
-        const model = this.getView()!.getModel("orchestration") as JSONModel;
-        model.setProperty("/selectedAgent", ctx.getObject());
-    }
+	/** Block the buttons while the service works, then show the run it returns. */
+	private async update(request: () => Promise<Orchestration>): Promise<void> {
+		this.getState().setProperty("/running", true);
+		try {
+			const view = toView(await request());
+			this.getState().setData(view, true);
+			MessageToast.show(await this.getText("runStatus", [view.status]));
+		} catch (error) {
+			this.showError(error);
+		} finally {
+			this.getState().setProperty("/running", false);
+		}
+	}
 }

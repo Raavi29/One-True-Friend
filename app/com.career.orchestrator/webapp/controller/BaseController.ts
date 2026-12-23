@@ -6,6 +6,9 @@ import ResourceModel from "sap/ui/model/resource/ResourceModel";
 import ResourceBundle from "sap/base/i18n/ResourceBundle";
 import Router from "sap/ui/core/routing/Router";
 import History from "sap/ui/core/routing/History";
+import ODataModel from "sap/ui/model/odata/v4/ODataModel";
+import Context from "sap/ui/model/odata/v4/Context";
+import MessageBox from "sap/m/MessageBox";
 
 /**
  * @namespace com.career.orchestrator.controller
@@ -79,5 +82,29 @@ export default abstract class BaseController extends Controller {
 		} else {
 			this.getRouter().navTo("main", {}, undefined, true);
 		}
+	}
+
+	/**
+	 * Call an action or function of the service and return its result.
+	 * @param name Name of an unbound operation, or qualified name of a bound one
+	 * @param [parameters] Operation parameters; undefined values are left out
+	 * @param [boundTo] The row a bound operation is called on
+	 */
+	protected async callService<T>(name: string, parameters: Record<string, unknown> = {}, boundTo?: Context): Promise<T> {
+		const model = this.getModel() as ODataModel;
+		const operation = model.bindContext(boundTo ? `${name}(...)` : `/${name}(...)`, boundTo);
+		for (const [key, value] of Object.entries(parameters)) {
+			if (value !== undefined && value !== null && value !== "") operation.setParameter(key, value);
+		}
+		await operation.invoke();
+		return operation.getBoundContext().getObject() as T;
+	}
+
+	protected showError(error: unknown): void {
+		MessageBox.error((error as Error).message);
+	}
+
+	protected async getText(key: string, args?: unknown[]): Promise<string> {
+		return (await this.getResourceBundle()).getText(key, args as string[]);
 	}
 }

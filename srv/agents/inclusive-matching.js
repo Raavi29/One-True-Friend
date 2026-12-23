@@ -57,7 +57,8 @@ async function computeInclusiveScore(workerSkills, job) {
 
   const rationale = [
     `Meets ${met.length} of ${requirements.length} requirements`,
-    ...matchedDetails.map(m => `${m.meets}: ${m.name} (${m.type}, ${m.proficiency}/5)`),
+    ...matchedDetails.map(m =>
+      `${m.meets === m.name ? m.name : `${m.meets} through ${m.name}`} (${m.type}, ${m.proficiency}/5)`),
     ...(missing.length > 0 ? [`Missing: ${missing.join(', ')}`] : []),
     `Formal skills alone would score ${traditionalScore}%`
   ].join('. ');

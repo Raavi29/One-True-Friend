@@ -1,19 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mvc:View
-    xmlns:mvc="sap.ui.core.mvc"
-    xmlns="sap.m"
-    controllerName="com.career.orchestrator.controller.Main">
-    <Page title="{i18n>appTitle}">
-        <content>
-            <VBox class="sapUiLargeMargin" alignItems="Start">
-                <Title text="{i18n>appTitle}" level="H2" class="sapUiSmallMarginBottom" />
-                <Text text="{i18n>appDescription}" class="sapUiMediumMarginBottom" />
-                <Button text="{i18n>runOrchestration}" type="Emphasized"
-                    icon="sap-icon://process"
-                    press=".onNavToCareerOrchestrator" class="sapUiTinyMarginBottom" />
-                <Button text="Employer Dashboard" icon="sap-icon://business-objects-experience"
-                    press=".onNavToEmployerDashboard" />
-            </VBox>
-        </content>
-    </Page>
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	controllerName="com.career.orchestrator.controller.Main">
+	<Page title="{i18n>appTitle}">
+		<content>
+			<VBox class="sapUiMediumMargin">
+				<Title text="{i18n>appDescription}" level="H2" titleStyle="H3" wrapping="true" class="sapUiSmallMarginBottom" />
+
+				<Title text="{i18n>homeAgents}" level="H3" titleStyle="H5" class="sapUiSmallMarginTop" />
+				<HBox wrap="Wrap">
+					<GenericTile id="tileOrchestrator" header="{i18n>orchestratorTitle}" subheader="{i18n>tileOrchestrator}"
+						press=".onNavToCareerOrchestrator" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://process" /></TileContent>
+					</GenericTile>
+					<GenericTile id="tileEmployer" header="{i18n>employerDashboardTitle}" subheader="{i18n>tileEmployer}"
+						press=".onNavToEmployerDashboard" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://business-objects-experience" /></TileContent>
+					</GenericTile>
+					<GenericTile id="tileOpportunity" header="{i18n>createOpportunityTitle}" subheader="{i18n>tileOpportunity}"
+						press=".onNavToCreateOpportunity" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://add-activity-2" /></TileContent>
+					</GenericTile>
+				</HBox>
+
+				<Title text="{i18n>homeApps}" level="H3" titleStyle="H5" class="sapUiMediumMarginTop" />
+				<HBox wrap="Wrap">
+					<GenericTile header="{i18n>appSkills}" subheader="{i18n>appSkillsText}" url="../skillsdiscoveryagent/index.html" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://competitor" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>appLearning}" subheader="{i18n>appLearningText}" url="../learningpathwayexperience/index.html" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://learning-assistant" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>appReadiness}" subheader="{i18n>appReadinessText}" url="../employerreadinessbiasaudit/index.html" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://compare" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>appSurveyor}" subheader="{i18n>appSurveyorText}" url="../surveyordashboard/index.html" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://survey" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>appWorkforce}" subheader="{i18n>appWorkforceText}" url="../workforceintelligencedashboard/index.html" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://company-view" /></TileContent>
+					</GenericTile>
+					<GenericTile header="{i18n>appMonitor}" subheader="{i18n>appMonitorText}" url="../workforceintelligencedashboard1/index.html" class="sapUiTinyMarginEnd sapUiTinyMarginTop">
+						<TileContent><ImageContent src="sap-icon://multi-select" /></TileContent>
+					</GenericTile>
+				</HBox>
+			</VBox>
+		</content>
+	</Page>
 </mvc:View>

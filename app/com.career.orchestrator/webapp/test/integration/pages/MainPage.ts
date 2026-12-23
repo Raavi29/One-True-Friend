@@ -1,50 +1,48 @@
 import Opa5 from "sap/ui/test/Opa5";
 import Press from "sap/ui/test/actions/Press";
+import Dialog from "sap/m/Dialog";
+import UI5Element from "sap/ui/core/Element";
 
-const viewName = "com.career.orchestrator.view.Main";
+const view = (name: string) => `com.career.orchestrator.view.${name}`;
 
 export default class MainPage extends Opa5 {
 	// Actions
-	iPressTheSayHelloWithDialogButton() {
+	iPressTheTile(id: string) {
 		this.waitFor({
-			id: "helloButton",
-			viewName,
+			id,
+			viewName: view("Main"),
 			actions: new Press(),
-			errorMessage: "Did not find the 'Say Hello With Dialog' button on the Main view"
+			errorMessage: `Did not find the tile ${id} on the home page`
 		});
 	}
 
-	iPressTheOkButtonInTheDialog() {
+	iPressRunWithoutAWorker() {
 		this.waitFor({
-			controlType: "sap.m.Button",
-			searchOpenDialogs: true,
-			viewName,
+			id: "runButton",
+			viewName: view("CareerOrchestrator"),
 			actions: new Press(),
-			errorMessage: "Did not find the 'OK' button in the Dialog"
+			errorMessage: "Did not find the Run Orchestration button"
 		});
 	}
 
 	// Assertions
-	iShouldSeeTheHelloDialog() {
+	iShouldSeeAWarning() {
 		this.waitFor({
 			controlType: "sap.m.Dialog",
-			success: function () {
-				// we set the view busy, so we need to query the parent of the app
-				Opa5.assert.ok(true, "The dialog is open");
+			searchOpenDialogs: true,
+			success: (dialogs: UI5Element[]) => {
+				Opa5.assert.strictEqual((dialogs[0] as Dialog).getTitle(), "Warning", "The page asks for a worker");
 			},
-			errorMessage: "Did not find the dialog control"
+			errorMessage: "No warning was shown"
 		});
 	}
 
-	iShouldNotSeeTheHelloDialog() {
+	iShouldSeeTheView(viewName: string, id: string) {
 		this.waitFor({
-			controlType: "sap.m.App", // dummy, I just want a check function, where I can search the DOM. Probably there is a better way for a NEGATIVE test (NO dialog).
-			check: function () {
-				return document.querySelectorAll(".sapMDialog").length === 0;
-			},
-			success: function () {
-				Opa5.assert.ok(true, "No dialog is open");
-			}
+			id,
+			viewName: view(viewName),
+			success: () => Opa5.assert.ok(true, `${viewName} is open`),
+			errorMessage: `${viewName} did not open`
 		});
 	}
 }

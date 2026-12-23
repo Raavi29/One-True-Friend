@@ -1,2 +1,3 @@
 // import all your QUnit tests here
-import "./controller/Main.qunit";
+import "./model/formatter.qunit";
+import "./model/orchestration.qunit";
