@@ -45,7 +45,7 @@ const SKILL_TAXONOMY = [
 
   // Transferable skills (extracted from non-traditional experience)
   { name: 'Training & Mentoring', category: 'Soft Skills', type: 'transferable',
-    pattern: /\b(coach\w*|mentor\w*|train(ed|ing|ers?)|teach\w*|taught|tutor\w*|instruct(ed|ing|ors?))\b/i },
+    pattern: /(?<!\bself[\s-])\b(coach\w*|mentor\w*|train(ed|ing|ers?)|teach\w*|taught|tutor\w*|instruct(ed|ing|ors?))\b/i },
   { name: 'Team Leadership', category: 'Soft Skills', type: 'transferable',
     pattern: /\b(led|leadership|leaders?|leading|team\s*lead|supervis\w*|((manag|coordinat|organi[sz])(ed|ing|ers?|es?|ors?)|ran)\s+([\w+-]+\s+){0,3}(teams?|staff|crews?|people|volunteers?|employees|workers|drivers|events?|festivals?)|event\s*organi[sz]ers?)\b/i },
   { name: 'Communication', category: 'Soft Skills', type: 'transferable',

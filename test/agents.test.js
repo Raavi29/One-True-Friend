@@ -27,6 +27,7 @@ describe('Skill taxonomy', () => {
       'Please reply asap': 'SAP Technologies',       // SAP
       'Lived in Dubai': 'Machine Learning',          // AI
       'Ran a family restaurant': 'Caregiving',       // family
+      'Self-taught developer': 'Training & Mentoring',
       'Managed medications for a parent': 'Team Leadership'
     };
     for (const [text, wrong] of Object.entries(lookalikes)) {

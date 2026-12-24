@@ -53,7 +53,7 @@ annotate service.WorkerProfiles with @(
       { Value: status, Criticality: statusCriticality, ![@HTML5.CssDefaults]: { width: '8rem' } },
       { Value: backgroundNarrative }
     ],
-    PresentationVariant: { SortOrder: [{ Property: workerProfilesID }], Visualizations: ['@UI.LineItem'] },
+    PresentationVariant: { Text: 'Workers', SortOrder: [{ Property: workerProfilesID }], Visualizations: ['@UI.LineItem'] },
     Identification     : [{ $Type: 'UI.DataFieldForAction', Action: 'one_True_Friend_WinSrv.discoverSkills', Label: 'Discover Skills' }],
     DataPoint #Status  : { Value: status, Title: 'Status', Criticality: statusCriticality },
     HeaderFacets       : [{ $Type: 'UI.ReferenceFacet', Target: '@UI.DataPoint#Status' }],
@@ -99,7 +99,7 @@ annotate service.Skills with @(
     HeaderInfo         : { TypeName: 'Skill', TypeNamePlural: 'Skills', Title: { Value: name }, Description: { Value: skillsID } },
     SelectionFields    : [skillType, category_ID],
     LineItem           : [{ Value: name }, { Value: skillType }, { Value: category_ID }, { Value: skillsID }],
-    PresentationVariant: { SortOrder: [{ Property: name }], Visualizations: ['@UI.LineItem'] },
+    PresentationVariant: { Text: 'Skills', SortOrder: [{ Property: name }], Visualizations: ['@UI.LineItem'] },
     FieldGroup #Main   : { Data: [{ Value: name }, { Value: skillType }, { Value: category_ID }] },
     Facets             : [
       { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'Skill', Target: '@UI.FieldGroup#Main' },
@@ -163,11 +163,11 @@ annotate service.BiasFlags with @(
   UI: {
     HeaderInfo         : { TypeName: 'Bias Finding', TypeNamePlural: 'Bias Findings', Title: { Value: matchedText } },
     LineItem           : [
-      { Value: matchedText },
-      { Value: severity, Criticality: severityCriticality },
+      { Value: matchedText, ![@UI.Importance]: #High },
+      { Value: severity, Criticality: severityCriticality, ![@UI.Importance]: #High },
       { Value: job_ID },
-      { Value: suggestion },
-      { Value: status, Criticality: statusCriticality },
+      { Value: suggestion, ![@UI.Importance]: #High },
+      { Value: status, Criticality: statusCriticality, ![@UI.Importance]: #High },
       { Value: reviewNote },
       { Value: reviewedBy },
       { $Type: 'UI.DataFieldForAction', Action: 'one_True_Friend_WinSrv.confirmFlag', Label: 'Confirm' },
@@ -199,7 +199,7 @@ annotate service.Jobs with @(
     SelectionFields    : [status, employer_ID],
     LineItem           : [{ Value: title }, { Value: employer_ID }, { Value: status }, { Value: openings }, { Value: requiredSkills }, { Value: location }],
     LineItem #Employer : [{ Value: title }, { Value: status }, { Value: openings }, { Value: requiredSkills }, { Value: location }],
-    PresentationVariant: { SortOrder: [{ Property: title }], Visualizations: ['@UI.LineItem'] },
+    PresentationVariant: { Text: 'Jobs', SortOrder: [{ Property: title }], Visualizations: ['@UI.LineItem'] },
     FieldGroup #Main   : { Data: [{ Value: title }, { Value: employer_ID }, { Value: status }, { Value: description }] },
     FieldGroup #Needs  : { Data: [{ Value: requiredSkills }, { Value: requiredProficiency }, { Value: openings }] },
     FieldGroup #Terms  : { Data: [{ Value: location }, { Value: deadline }, { Value: availability }, { Value: workConditions }, { Value: payInformation }] },
@@ -242,7 +242,7 @@ annotate service.Applications with @(
     LineItem           : [{ Value: worker_ID }, { Value: job_ID }, { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Score', Label: 'Match score' }, { Value: status }],
     LineItem #Worker   : [{ Value: job_ID }, { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Score', Label: 'Match score' }, { Value: status }],
     LineItem #Job      : [{ Value: worker_ID }, { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Score', Label: 'Match score' }, { Value: status }],
-    PresentationVariant: { SortOrder: [{ Property: matchScore, Descending: true }], Visualizations: ['@UI.LineItem'] },
+    PresentationVariant: { Text: 'Matches', SortOrder: [{ Property: matchScore, Descending: true }], Visualizations: ['@UI.LineItem'] },
     DataPoint #Score   : { Value: matchScore, Title: 'Match score', TargetValue: 100, Visualization: #Progress, Criticality: scoreCriticality }
   }
 ) {
@@ -265,7 +265,7 @@ annotate service.SkillGaps with @(
     SelectionFields    : [severity, worker_ID],
     LineItem           : [{ Value: gapDescription }, { Value: worker_ID }, { Value: severity, Criticality: severityCriticality }, { Value: skill_ID }],
     LineItem #Worker   : [{ Value: gapDescription }, { Value: severity, Criticality: severityCriticality }, { Value: skill_ID }],
-    PresentationVariant: { SortOrder: [{ Property: gapDescription }], Visualizations: ['@UI.LineItem'] }
+    PresentationVariant: { Text: 'Skill Gaps', SortOrder: [{ Property: gapDescription }], Visualizations: ['@UI.LineItem'] }
   }
 ) {
   ID                  @UI.Hidden  @Common: { Text: gapDescription, TextArrangement: #TextOnly };
@@ -360,7 +360,7 @@ annotate service.PersonSurveys with @(
   surveyDate      @title: 'Survey date';
   currentActivity @title: 'What they do now';
   capabilities    @title: 'What they can do, in their own words'  @UI.MultiLineText;
-  consentGiven    @title: 'Agrees to be matched with jobs';
+  consentGiven    @title: 'Consent given';
   workerProfile   @title: 'Registered as'  @Common: { Text: workerProfile.user.name, TextArrangement: #TextOnly, FieldControl: #ReadOnly };
 };
 
@@ -371,7 +371,7 @@ annotate service.OrchestrationRuns with @(
     HeaderInfo         : { TypeName: 'Pipeline Run', TypeNamePlural: 'Pipeline Runs', Title: { Value: worker.user.name }, Description: { Value: job.title } },
     SelectionFields    : [status, worker_ID],
     LineItem           : [{ Value: startedAt }, { Value: worker_ID }, { Value: job_ID }, { Value: status, Criticality: statusCriticality }, { Value: reviewDecision }, { Value: reviewedBy }],
-    PresentationVariant: { SortOrder: [{ Property: startedAt, Descending: true }], Visualizations: ['@UI.LineItem'] },
+    PresentationVariant: { Text: 'Pipeline Runs', SortOrder: [{ Property: startedAt, Descending: true }], Visualizations: ['@UI.LineItem'] },
     DataPoint #Status  : { Value: status, Title: 'Status', Criticality: statusCriticality },
     HeaderFacets       : [{ $Type: 'UI.ReferenceFacet', Target: '@UI.DataPoint#Status' }],
     FieldGroup #Main   : { Data: [{ Value: worker_ID }, { Value: job_ID }, { Value: startedAt }, { Value: completedAt }] },
@@ -429,7 +429,7 @@ annotate service.AuditLogs with @(
     HeaderInfo         : { TypeName: 'Audit Entry', TypeNamePlural: 'Audit Log', Title: { Value: action } },
     SelectionFields    : [timestamp],
     LineItem           : [{ Value: timestamp }, { Value: action }, { Value: createdBy }],
-    PresentationVariant: { SortOrder: [{ Property: timestamp, Descending: true }], Visualizations: ['@UI.LineItem'] }
+    PresentationVariant: { Text: 'Audit Log', SortOrder: [{ Property: timestamp, Descending: true }], Visualizations: ['@UI.LineItem'] }
   }
 ) {
   ID          @UI.Hidden;

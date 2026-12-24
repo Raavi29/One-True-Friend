@@ -123,7 +123,7 @@
           "options": {
             "settings": {
               "contextPath": "/Households",
-              "variantManagement": "Page",
+              "variantManagement": "None",
               "initialLoad": "Enabled",
               "navigation": {
                 "Households": {
