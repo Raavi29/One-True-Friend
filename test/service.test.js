@@ -281,4 +281,42 @@ describe('One True Friend service', () => {
       }
     });
   });
+
+  describe('Allowed values', () => {
+    it('offers every allowed value in the dropdowns, and nothing else', async () => {
+      const { WorkerProfiles, Skills, WorkerSkills, Jobs, Applications, SkillGaps } = cds.entities('One_True_Friend_Win');
+      const fields = {
+        'worker-status': WorkerProfiles.elements.status, 'skill-type': Skills.elements.skillType,
+        'skill-source': WorkerSkills.elements.source, 'job-status': Jobs.elements.status,
+        'application-status': Applications.elements.status, 'severity': SkillGaps.elements.severity
+      };
+      const codes = await list('Codes');
+      for (const [name, element] of Object.entries(fields)) {
+        const allowed = Object.entries(element.enum).map(([key, value]) => value.val ?? key).sort();
+        assert.deepEqual(codes.filter(c => c.list === name).map(c => c.code).sort(), allowed, name);
+      }
+      assert.deepEqual([...new Set(codes.map(c => c.list))].sort(), Object.keys(fields).sort());
+    });
+
+    const at = (name, ID, active) => `${SRV}/${name}(ID=${ID},IsActiveEntity=${active})`;
+    const activate = (name, ID) => POST(`${at(name, ID, false)}/one_True_Friend_WinSrv.draftActivate`, {});
+
+    it('rejects a status that does not exist', async () => {
+      const { data: draft } = await POST(`${SRV}/Jobs`, { title: 'Baker', status: 'maybe' });
+      assert.equal((await activate('Jobs', draft.ID)).status, 400);
+      await PATCH(at('Jobs', draft.ID, false), { status: 'closed' });
+      assert.equal((await activate('Jobs', draft.ID)).status, 201);
+    });
+
+    it('keeps learning progress between 0 and 100', async () => {
+      const [{ ID }] = await list('LearningPathways');
+      await POST(`${at('LearningPathways', ID, true)}/one_True_Friend_WinSrv.draftEdit`, { PreserveChanges: true });
+      await PATCH(at('LearningPathways', ID, false), { progress: 101 });
+      assert.equal((await activate('LearningPathways', ID)).status, 400);
+      await PATCH(at('LearningPathways', ID, false), { progress: 100 });
+      const res = await activate('LearningPathways', ID);
+      assert.equal(res.status, 200);
+      assert.equal(res.data.progressCriticality, 3);
+    });
+  });
 });

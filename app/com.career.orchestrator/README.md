@@ -1,38 +1,34 @@
-# UI5 Application com.career.orchestrator
+# Career Orchestrator
 
-Insert the purpose of this project and some interesting info here...
+The main screen of One True Friend, written in TypeScript with SAPUI5.
 
-## Description
+- **Career Orchestrator**: choose a worker and, if you like, a target job, then run the six agents. The page shows their progress, the matches, skills, learning pathways and bias findings, and lets you run one agent again. When an agent asks for a person, you approve or reject the run here.
+- **Employer Dashboard**: key figures for one employer, its postings, the workers recommended for them, and the bias findings waiting for a decision.
+- **Create Opportunity**: post a job, see at once which wording is biased, and get a ranked list of workers for it.
 
-This app uses a TypeScript setup for developing UI5 applications. The central entry point for all information about using TypeScript with UI5 is at [https://ui5.github.io/typescript](https://ui5.github.io/typescript).
-
-See [`SAP-samples/ui5-typescript-helloworld`](https://github.com/SAP-samples/ui5-typescript-helloworld) for a similar sample app including documentation how all the bits and pieces fit together.
-
-## Requirements
-
-Either [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/) for dependency management.
-
-## Preparation
-
-Use `npm` (or `yarn`) to install the dependencies:
-
-```sh
-npm install
-```
-
-(To use yarn, just do `yarn` instead.)
+The home page also links to the six Fiori elements apps.
 
 ## Run the App
 
-Execute the following command to run the app locally for development in watch mode (the browser reloads the app automatically when there are changes in the source code):
+The app needs the CAP service, so start it from the project root:
 
-```sh
-npm start
+```bash
+npm install
+npm run dev
 ```
 
-As shown in the terminal after executing this command, the app is then running on http://localhost:8080/index.html. A browser window with this URL should automatically open.
+Then open http://localhost:4004/com.career.orchestrator/index.html and sign in as `alice` with an empty password.
 
-(When using yarn, do `yarn start` instead.)
+## Layout
+
+```
+webapp/controller/   one controller per view; BaseController calls the service
+webapp/model/        formatters, and orchestration.ts, which turns a run into what the page shows
+webapp/view/         XML views
+webapp/test/         QUnit tests for the model code and OPA journeys for the home page
+```
+
+With the server running, the tests are at http://localhost:4004/com.career.orchestrator/test/testsuite.qunit.html.
 
 ## Debug the App
 

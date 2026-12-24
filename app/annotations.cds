@@ -287,8 +287,8 @@ annotate service.LearningPathways with @(
       { Value: skillGap_ID },
       { Value: skillGap.severity, Criticality: skillGap.severityCriticality },
       { Value: durationDays },
-      { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Progress', Label: 'Progress' },
-      { $Type: 'UI.DataFieldWithUrl', Value: provider, Url: url, Label: 'Find the course' }
+      { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Progress', Label: 'Progress', ![@UI.Importance]: #High },
+      { $Type: 'UI.DataFieldWithUrl', Value: provider, Url: url, Label: 'Find the course', ![@UI.Importance]: #High }
     ],
     PresentationVariant: { SortOrder: [{ Property: name }], Visualizations: ['@UI.LineItem'] },
     DataPoint #Progress: { Value: progress, Title: 'Progress', TargetValue: 100, Visualization: #Progress, Criticality: progressCriticality },
@@ -378,7 +378,7 @@ annotate service.OrchestrationRuns with @(
     FieldGroup #Review : { Data: [{ Value: reviewDecision }, { Value: reviewNote }, { Value: reviewedBy }, { Value: reviewedAt }] },
     Facets             : [
       { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'Run', Target: '@UI.FieldGroup#Main' },
-      { $Type: 'UI.ReferenceFacet', ID: 'Agents', Label: 'Agents', Target: 'agentRuns/@UI.PresentationVariant' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Agents', Label: 'Agents', Target: 'agentRuns/@UI.PresentationVariant#Pipeline' },
       { $Type: 'UI.ReferenceFacet', ID: 'Review', Label: 'Human review', Target: '@UI.FieldGroup#Review' }
     ]
   }
@@ -408,7 +408,8 @@ annotate service.AgentRuns with @(
       { Value: requiresHumanReview },
       { Value: startedAt }
     ],
-    PresentationVariant: { SortOrder: [{ Property: startedAt, Descending: true }], Visualizations: ['@UI.LineItem'] }
+    PresentationVariant: { SortOrder: [{ Property: startedAt, Descending: true }], Visualizations: ['@UI.LineItem'] },
+    PresentationVariant #Pipeline: { SortOrder: [{ Property: startedAt }], Visualizations: ['@UI.LineItem'] }
   }
 ) {
   ID                  @UI.Hidden;

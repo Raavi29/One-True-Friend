@@ -1,34 +1,16 @@
-## Application Details
-|               |
-| ------------- |
-|**Generation Date and Time**<br>Tue Sep 01 2026 10:24:23 GMT+0000 (Coordinated Universal Time)|
-|**App Generator**<br>SAP Fiori Application Generator|
-|**App Generator Version**<br>1.31.1|
-|**Generation Platform**<br>CLI|
-|**Template Used**<br>List Report Page V4|
-|**Service Type**<br>Local CAP|
-|**Service URL**<br>http://localhost:4004/service/one_True_Friend_Win/|
-|**Module Name**<br>workforce-intelligence-dashboard-1|
-|**Application Title**<br>Workforce Intelligence|
-|**Namespace**<br>|
-|**UI5 Theme**<br>sap_horizon|
-|**UI5 Version**<br>1.136.0|
-|**Enable TypeScript**<br>False|
-|**Add Eslint configuration**<br>True, see https://www.npmjs.com/package/@sap-ux/eslint-plugin-fiori-tools#rules for the eslint rules.|
-|**Main Entity**<br>WorkerProfiles|
+# Workforce Data
 
-## workforce-intelligence-dashboard-1
+Four tabs to look up and maintain the records behind everything else: workers, skills, jobs and the audit log.
 
-Dashboard to monitor workforce data including workers, skills, jobs, and audit cases.
+An SAP Fiori elements app (OData V4) on WorkerProfiles, Skills, Jobs and AuditLogs. The pages are set in `webapp/manifest.json`. The fields, tables and buttons come from `app/annotations.cds`, which all Fiori elements apps in this project share.
 
-### Starting the generated app
+## Run
 
--   This app has been generated using the SAP Fiori tools - App Generator, as part of the SAP Fiori tools suite.  To launch the generated app, start your CAP project:  and navigate to the following location in your browser:
+From the project root:
 
-http://localhost:4004/workforce-intelligence-dashboard-1/webapp/index.html
+```bash
+npm install
+npm run dev
+```
 
-#### Pre-requisites:
-
-1. Active NodeJS LTS (Long Term Support) version and associated supported NPM version.  (See https://nodejs.org)
-
-
+Then open http://localhost:4004/workforceintelligencedashboard1/index.html and sign in as `alice` with an empty password. `npm run watch-workforce-intelligence-dashboard-1` starts the server and opens this app directly.

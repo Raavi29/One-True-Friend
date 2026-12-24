@@ -1,34 +1,16 @@
-## Application Details
-|               |
-| ------------- |
-|**Generation Date and Time**<br>Tue Sep 01 2026 10:16:26 GMT+0000 (Coordinated Universal Time)|
-|**App Generator**<br>SAP Fiori Application Generator|
-|**App Generator Version**<br>1.31.1|
-|**Generation Platform**<br>CLI|
-|**Template Used**<br>List Report Page V4|
-|**Service Type**<br>Local CAP|
-|**Service URL**<br>http://localhost:4004/service/one_True_Friend_Win/|
-|**Module Name**<br>employer-readiness-bias-audit|
-|**Application Title**<br>Employer Readiness Audit|
-|**Namespace**<br>|
-|**UI5 Theme**<br>sap_horizon|
-|**UI5 Version**<br>1.136.0|
-|**Enable TypeScript**<br>False|
-|**Add Eslint configuration**<br>True, see https://www.npmjs.com/package/@sap-ux/eslint-plugin-fiori-tools#rules for the eslint rules.|
-|**Main Entity**<br>Employers|
+# Employer Readiness Audit
 
-## employer-readiness-bias-audit
+Lists the employers with their readiness score, lowest first. Open one to see the biased wording found in its job postings, confirm or dismiss each finding with a note, or press **Run Bias Audit** to scan the postings again.
 
-Monitor and manage employer readiness scores and potential bias flags with human review actions.
+An SAP Fiori elements app (OData V4) on Employers. The pages are set in `webapp/manifest.json`. The fields, tables and buttons come from `app/annotations.cds`, which all Fiori elements apps in this project share.
 
-### Starting the generated app
+## Run
 
--   This app has been generated using the SAP Fiori tools - App Generator, as part of the SAP Fiori tools suite.  To launch the generated app, start your CAP project:  and navigate to the following location in your browser:
+From the project root:
 
-http://localhost:4004/employer-readiness-bias-audit/webapp/index.html
+```bash
+npm install
+npm run dev
+```
 
-#### Pre-requisites:
-
-1. Active NodeJS LTS (Long Term Support) version and associated supported NPM version.  (See https://nodejs.org)
-
-
+Then open http://localhost:4004/employerreadinessbiasaudit/index.html and sign in as `alice` with an empty password. `npm run watch-employer-readiness-bias-audit` starts the server and opens this app directly.

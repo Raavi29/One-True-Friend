@@ -1,34 +1,16 @@
-## Application Details
-|               |
-| ------------- |
-|**Generation Date and Time**<br>Tue Sep 01 2026 10:14:25 GMT+0000 (Coordinated Universal Time)|
-|**App Generator**<br>SAP Fiori Application Generator|
-|**App Generator Version**<br>1.31.1|
-|**Generation Platform**<br>CLI|
-|**Template Used**<br>Form Entry Object Page V4|
-|**Service Type**<br>Local CAP|
-|**Service URL**<br>http://localhost:4004/service/one_True_Friend_Win/|
-|**Module Name**<br>skills-discovery-agent|
-|**Application Title**<br>Skills Discovery Agent|
-|**Namespace**<br>|
-|**UI5 Theme**<br>sap_horizon|
-|**UI5 Version**<br>1.136.0|
-|**Enable TypeScript**<br>False|
-|**Add Eslint configuration**<br>True, see https://www.npmjs.com/package/@sap-ux/eslint-plugin-fiori-tools#rules for the eslint rules.|
-|**Main Entity**<br>WorkerProfiles|
+# Skills Discovery Agent
 
-## skills-discovery-agent
+Lists the workers. Open one to read their background, edit their skills, and press **Discover Skills** to run the Skills Discovery agent on the background text. Every skill it finds comes with the words it was found in.
 
-Manage and update worker skills with AI-assisted discovery and evidence tracking
+An SAP Fiori elements app (OData V4) on WorkerProfiles. The pages are set in `webapp/manifest.json`. The fields, tables and buttons come from `app/annotations.cds`, which all Fiori elements apps in this project share.
 
-### Starting the generated app
+## Run
 
--   This app has been generated using the SAP Fiori tools - App Generator, as part of the SAP Fiori tools suite.  To launch the generated app, start your CAP project:  and navigate to the following location in your browser:
+From the project root:
 
-http://localhost:4004/skills-discovery-agent/webapp/index.html
+```bash
+npm install
+npm run dev
+```
 
-#### Pre-requisites:
-
-1. Active NodeJS LTS (Long Term Support) version and associated supported NPM version.  (See https://nodejs.org)
-
-
+Then open http://localhost:4004/skillsdiscoveryagent/index.html and sign in as `alice` with an empty password. `npm run watch-skills-discovery-agent` starts the server and opens this app directly.
