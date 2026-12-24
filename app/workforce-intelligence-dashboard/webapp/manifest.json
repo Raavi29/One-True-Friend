@@ -3,7 +3,13 @@
   "sap.app": {
     "id": "workforceintelligencedashboard",
     "type": "application",
-    "i18n": "i18n/i18n.properties",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [
+        ""
+      ],
+      "fallbackLocale": ""
+    },
     "applicationVersion": {
       "version": "0.0.1"
     },
@@ -60,7 +66,11 @@
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "workforceintelligencedashboard.i18n.i18n"
+          "bundleName": "workforceintelligencedashboard.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": ""
         }
       },
       "": {
@@ -74,7 +84,13 @@
       },
       "@i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
-        "uri": "i18n/i18n.properties"
+        "settings": {
+          "bundleName": "workforceintelligencedashboard.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": ""
+        }
       }
     },
     "resources": {
@@ -92,6 +108,11 @@
           "pattern": "WorkerProfiles({key}):?query:",
           "name": "WorkerProfilesObjectPage",
           "target": "WorkerProfilesObjectPage"
+        },
+        {
+          "pattern": "OrchestrationRuns({key}):?query:",
+          "name": "OrchestrationRunsObjectPage",
+          "target": "OrchestrationRunsObjectPage"
         }
       ],
       "targets": {
@@ -103,10 +124,16 @@
             "settings": {
               "contextPath": "/WorkerProfiles",
               "variantManagement": "Page",
+              "initialLoad": "Enabled",
               "navigation": {
                 "WorkerProfiles": {
                   "detail": {
                     "route": "WorkerProfilesObjectPage"
+                  }
+                },
+                "OrchestrationRuns": {
+                  "detail": {
+                    "route": "OrchestrationRunsObjectPage"
                   }
                 }
               },
@@ -116,6 +143,31 @@
                     "type": "ResponsiveTable"
                   }
                 }
+              },
+              "views": {
+                "showCounts": true,
+                "paths": [
+                  {
+                    "key": "workers",
+                    "contextPath": "/WorkerProfiles",
+                    "annotationPath": "com.sap.vocabularies.UI.v1.PresentationVariant"
+                  },
+                  {
+                    "key": "matches",
+                    "contextPath": "/Applications",
+                    "annotationPath": "com.sap.vocabularies.UI.v1.PresentationVariant"
+                  },
+                  {
+                    "key": "gaps",
+                    "contextPath": "/SkillGaps",
+                    "annotationPath": "com.sap.vocabularies.UI.v1.PresentationVariant"
+                  },
+                  {
+                    "key": "runs",
+                    "contextPath": "/OrchestrationRuns",
+                    "annotationPath": "com.sap.vocabularies.UI.v1.PresentationVariant"
+                  }
+                ]
               }
             }
           }
@@ -127,7 +179,28 @@
           "options": {
             "settings": {
               "editableHeaderContent": false,
-              "contextPath": "/WorkerProfiles"
+              "contextPath": "/WorkerProfiles",
+              "controlConfiguration": {
+                "skills/@com.sap.vocabularies.UI.v1.LineItem": {
+                  "tableSettings": {
+                    "type": "ResponsiveTable",
+                    "creationMode": {
+                      "name": "Inline"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "OrchestrationRunsObjectPage": {
+          "type": "Component",
+          "id": "OrchestrationRunsObjectPage",
+          "name": "sap.fe.templates.ObjectPage",
+          "options": {
+            "settings": {
+              "editableHeaderContent": false,
+              "contextPath": "/OrchestrationRuns"
             }
           }
         }

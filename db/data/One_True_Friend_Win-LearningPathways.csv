@@ -1,6 +1,6 @@
-ID;learningPathwaysID;name;provider;durationDays;url;skillGap_ID
-cccccccc-cccc-cccc-cccc-000000000001;lp-001;Digital Marketing Basics;Coursera;21;https://www.coursera.org/search?query=Digital%20Marketing;bbbbbbbb-bbbb-bbbb-bbbb-000000000005
-cccccccc-cccc-cccc-cccc-000000000002;lp-002;Advanced Graphic Design;Coursera;21;https://www.coursera.org/search?query=Graphic%20Design;bbbbbbbb-bbbb-bbbb-bbbb-000000000002
-cccccccc-cccc-cccc-cccc-000000000003;lp-003;Healthcare Skills Training;Red Cross Training;14;https://www.redcross.org/take-a-class;bbbbbbbb-bbbb-bbbb-bbbb-000000000003
-cccccccc-cccc-cccc-cccc-000000000004;lp-004;Logistics Management;LinkedIn Learning;14;https://www.linkedin.com/learning/search?keywords=Logistics%20Management;bbbbbbbb-bbbb-bbbb-bbbb-000000000004
-cccccccc-cccc-cccc-cccc-000000000005;lp-005;Software Development Fundamentals;Coursera;30;https://www.coursera.org/search?query=Software%20Development;bbbbbbbb-bbbb-bbbb-bbbb-000000000001
+ID;learningPathwaysID;name;provider;durationDays;url;skillGap_ID;progress
+cccccccc-cccc-cccc-cccc-000000000001;lp-001;Digital Marketing Basics;Coursera;21;https://www.coursera.org/search?query=Digital%20Marketing;bbbbbbbb-bbbb-bbbb-bbbb-000000000005;60
+cccccccc-cccc-cccc-cccc-000000000002;lp-002;Advanced Graphic Design;Coursera;21;https://www.coursera.org/search?query=Graphic%20Design;bbbbbbbb-bbbb-bbbb-bbbb-000000000002;25
+cccccccc-cccc-cccc-cccc-000000000003;lp-003;Healthcare Skills Training;Red Cross Training;14;https://www.redcross.org/take-a-class;bbbbbbbb-bbbb-bbbb-bbbb-000000000003;100
+cccccccc-cccc-cccc-cccc-000000000004;lp-004;Logistics Management;LinkedIn Learning;14;https://www.linkedin.com/learning/search?keywords=Logistics%20Management;bbbbbbbb-bbbb-bbbb-bbbb-000000000004;0
+cccccccc-cccc-cccc-cccc-000000000005;lp-005;Software Development Fundamentals;Coursera;30;https://www.coursera.org/search?query=Software%20Development;bbbbbbbb-bbbb-bbbb-bbbb-000000000001;0

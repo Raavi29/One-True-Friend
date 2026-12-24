@@ -6,17 +6,6 @@ sap.ui.define(
         return Component.extend("skillsdiscoveryagent.Component", {
             metadata: {
                 manifest: "json"
-            },
-
-            /**
-             * Gets the component startup parameters, setting preferredMode to 'create'.
-             * @public
-             * @returns 
-             */
-            getStartupParameters: function() {
-                return Promise.resolve({
-                    preferredMode: ["create"]
-                });
             }
         });
     }

@@ -18,7 +18,7 @@ server:
     - name: fiori-tools-appreload
       afterMiddleware: compression
       configuration:
-        port: 35729
+        port: 35732 # one per app, so that all apps can run in one server
         path: webapp
         delay: 300
     - name: fiori-tools-preview

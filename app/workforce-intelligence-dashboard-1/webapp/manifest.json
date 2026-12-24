@@ -3,7 +3,13 @@
   "sap.app": {
     "id": "workforceintelligencedashboard1",
     "type": "application",
-    "i18n": "i18n/i18n.properties",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [
+        ""
+      ],
+      "fallbackLocale": ""
+    },
     "applicationVersion": {
       "version": "0.0.1"
     },
@@ -60,7 +66,11 @@
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "workforceintelligencedashboard1.i18n.i18n"
+          "bundleName": "workforceintelligencedashboard1.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": ""
         }
       },
       "": {
@@ -74,7 +84,13 @@
       },
       "@i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
-        "uri": "i18n/i18n.properties"
+        "settings": {
+          "bundleName": "workforceintelligencedashboard1.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": ""
+        }
       }
     },
     "resources": {
@@ -92,6 +108,16 @@
           "pattern": "WorkerProfiles({key}):?query:",
           "name": "WorkerProfilesObjectPage",
           "target": "WorkerProfilesObjectPage"
+        },
+        {
+          "pattern": "Skills({key}):?query:",
+          "name": "SkillsObjectPage",
+          "target": "SkillsObjectPage"
+        },
+        {
+          "pattern": "Jobs({key}):?query:",
+          "name": "JobsObjectPage",
+          "target": "JobsObjectPage"
         }
       ],
       "targets": {
@@ -103,10 +129,21 @@
             "settings": {
               "contextPath": "/WorkerProfiles",
               "variantManagement": "Page",
+              "initialLoad": "Enabled",
               "navigation": {
                 "WorkerProfiles": {
                   "detail": {
                     "route": "WorkerProfilesObjectPage"
+                  }
+                },
+                "Skills": {
+                  "detail": {
+                    "route": "SkillsObjectPage"
+                  }
+                },
+                "Jobs": {
+                  "detail": {
+                    "route": "JobsObjectPage"
                   }
                 }
               },
@@ -116,6 +153,31 @@
                     "type": "ResponsiveTable"
                   }
                 }
+              },
+              "views": {
+                "showCounts": true,
+                "paths": [
+                  {
+                    "key": "workers",
+                    "contextPath": "/WorkerProfiles",
+                    "annotationPath": "com.sap.vocabularies.UI.v1.PresentationVariant"
+                  },
+                  {
+                    "key": "skills",
+                    "contextPath": "/Skills",
+                    "annotationPath": "com.sap.vocabularies.UI.v1.PresentationVariant"
+                  },
+                  {
+                    "key": "jobs",
+                    "contextPath": "/Jobs",
+                    "annotationPath": "com.sap.vocabularies.UI.v1.PresentationVariant"
+                  },
+                  {
+                    "key": "audit",
+                    "contextPath": "/AuditLogs",
+                    "annotationPath": "com.sap.vocabularies.UI.v1.PresentationVariant"
+                  }
+                ]
               }
             }
           }
@@ -127,7 +189,39 @@
           "options": {
             "settings": {
               "editableHeaderContent": false,
-              "contextPath": "/WorkerProfiles"
+              "contextPath": "/WorkerProfiles",
+              "controlConfiguration": {
+                "skills/@com.sap.vocabularies.UI.v1.LineItem": {
+                  "tableSettings": {
+                    "type": "ResponsiveTable",
+                    "creationMode": {
+                      "name": "Inline"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "SkillsObjectPage": {
+          "type": "Component",
+          "id": "SkillsObjectPage",
+          "name": "sap.fe.templates.ObjectPage",
+          "options": {
+            "settings": {
+              "editableHeaderContent": false,
+              "contextPath": "/Skills"
+            }
+          }
+        },
+        "JobsObjectPage": {
+          "type": "Component",
+          "id": "JobsObjectPage",
+          "name": "sap.fe.templates.ObjectPage",
+          "options": {
+            "settings": {
+              "editableHeaderContent": false,
+              "contextPath": "/Jobs"
             }
           }
         }

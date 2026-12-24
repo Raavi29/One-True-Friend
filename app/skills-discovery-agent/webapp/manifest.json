@@ -3,7 +3,13 @@
   "sap.app": {
     "id": "skillsdiscoveryagent",
     "type": "application",
-    "i18n": "i18n/i18n.properties",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [
+        ""
+      ],
+      "fallbackLocale": ""
+    },
     "applicationVersion": {
       "version": "0.0.1"
     },
@@ -60,7 +66,11 @@
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "skillsdiscoveryagent.i18n.i18n"
+          "bundleName": "skillsdiscoveryagent.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": ""
         }
       },
       "": {
@@ -74,7 +84,13 @@
       },
       "@i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
-        "uri": "i18n/i18n.properties"
+        "settings": {
+          "bundleName": "skillsdiscoveryagent.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": ""
+        }
       }
     },
     "resources": {
@@ -84,12 +100,43 @@
       "config": {},
       "routes": [
         {
+          "pattern": ":?query:",
+          "name": "WorkerProfilesList",
+          "target": "WorkerProfilesList"
+        },
+        {
           "pattern": "WorkerProfiles({key}):?query:",
           "name": "WorkerProfilesObjectPage",
           "target": "WorkerProfilesObjectPage"
         }
       ],
       "targets": {
+        "WorkerProfilesList": {
+          "type": "Component",
+          "id": "WorkerProfilesList",
+          "name": "sap.fe.templates.ListReport",
+          "options": {
+            "settings": {
+              "contextPath": "/WorkerProfiles",
+              "variantManagement": "Page",
+              "initialLoad": "Enabled",
+              "navigation": {
+                "WorkerProfiles": {
+                  "detail": {
+                    "route": "WorkerProfilesObjectPage"
+                  }
+                }
+              },
+              "controlConfiguration": {
+                "@com.sap.vocabularies.UI.v1.LineItem": {
+                  "tableSettings": {
+                    "type": "ResponsiveTable"
+                  }
+                }
+              }
+            }
+          }
+        },
         "WorkerProfilesObjectPage": {
           "type": "Component",
           "id": "WorkerProfilesObjectPage",
@@ -98,10 +145,14 @@
             "settings": {
               "editableHeaderContent": false,
               "contextPath": "/WorkerProfiles",
-              "content": {
-                "header": {
-                  "visible": false,
-                  "anchorBarVisible": false
+              "controlConfiguration": {
+                "skills/@com.sap.vocabularies.UI.v1.LineItem": {
+                  "tableSettings": {
+                    "type": "ResponsiveTable",
+                    "creationMode": {
+                      "name": "Inline"
+                    }
+                  }
                 }
               }
             }

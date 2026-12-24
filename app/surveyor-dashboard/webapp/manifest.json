@@ -3,7 +3,13 @@
   "sap.app": {
     "id": "surveyordashboard",
     "type": "application",
-    "i18n": "i18n/i18n.properties",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [
+        ""
+      ],
+      "fallbackLocale": ""
+    },
     "applicationVersion": {
       "version": "0.0.1"
     },
@@ -60,7 +66,11 @@
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "surveyordashboard.i18n.i18n"
+          "bundleName": "surveyordashboard.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": ""
         }
       },
       "": {
@@ -74,7 +84,13 @@
       },
       "@i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
-        "uri": "i18n/i18n.properties"
+        "settings": {
+          "bundleName": "surveyordashboard.i18n.i18n",
+          "supportedLocales": [
+            ""
+          ],
+          "fallbackLocale": ""
+        }
       }
     },
     "resources": {
@@ -84,26 +100,74 @@
       "config": {},
       "routes": [
         {
-          "pattern": "WorkerProfiles({key}):?query:",
-          "name": "WorkerProfilesObjectPage",
-          "target": "WorkerProfilesObjectPage"
+          "pattern": ":?query:",
+          "name": "HouseholdsList",
+          "target": "HouseholdsList"
+        },
+        {
+          "pattern": "Households({key}):?query:",
+          "name": "HouseholdsObjectPage",
+          "target": "HouseholdsObjectPage"
+        },
+        {
+          "pattern": "Households({key})/surveys({surveyKey}):?query:",
+          "name": "PersonSurveysObjectPage",
+          "target": "PersonSurveysObjectPage"
         }
       ],
       "targets": {
-        "WorkerProfilesObjectPage": {
+        "HouseholdsList": {
           "type": "Component",
-          "id": "WorkerProfilesObjectPage",
+          "id": "HouseholdsList",
+          "name": "sap.fe.templates.ListReport",
+          "options": {
+            "settings": {
+              "contextPath": "/Households",
+              "variantManagement": "Page",
+              "initialLoad": "Enabled",
+              "navigation": {
+                "Households": {
+                  "detail": {
+                    "route": "HouseholdsObjectPage"
+                  }
+                }
+              },
+              "controlConfiguration": {
+                "@com.sap.vocabularies.UI.v1.LineItem": {
+                  "tableSettings": {
+                    "type": "ResponsiveTable"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "HouseholdsObjectPage": {
+          "type": "Component",
+          "id": "HouseholdsObjectPage",
           "name": "sap.fe.templates.ObjectPage",
           "options": {
             "settings": {
               "editableHeaderContent": false,
-              "contextPath": "/WorkerProfiles",
-              "content": {
-                "header": {
-                  "visible": false,
-                  "anchorBarVisible": false
+              "contextPath": "/Households",
+              "navigation": {
+                "surveys": {
+                  "detail": {
+                    "route": "PersonSurveysObjectPage"
+                  }
                 }
               }
+            }
+          }
+        },
+        "PersonSurveysObjectPage": {
+          "type": "Component",
+          "id": "PersonSurveysObjectPage",
+          "name": "sap.fe.templates.ObjectPage",
+          "options": {
+            "settings": {
+              "editableHeaderContent": false,
+              "contextPath": "/Households/surveys"
             }
           }
         }

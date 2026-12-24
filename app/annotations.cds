@@ -1,1016 +1,522 @@
-using { one_True_Friend_WinSrv } from '../srv/service.cds';
+using { one_True_Friend_WinSrv as service } from '../srv/service.cds';
 
-annotate one_True_Friend_WinSrv.Users with @UI.HeaderInfo: { TypeName: 'User', TypeNamePlural: 'Users', Title: { Value: usersID } };
-annotate one_True_Friend_WinSrv.Users with {
-  ID @UI.Hidden @Common.Text: { $value: usersID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.Users with @UI.Identification: [{ Value: usersID }];
-annotate one_True_Friend_WinSrv.Users with {
-  roles1 @Common.ValueList: {
-    CollectionPath: 'Roles',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: roles1_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'rolesID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'name'
-      },
-    ],
+/**
+ * What the Fiori elements apps show for each entity.
+ *
+ * Fields, tables and buttons are defined once here and shared by all six apps.
+ * Which pages an app has is set in its webapp/manifest.json.
+ *
+ * Entities with cds.odata.valuelist get a value help wherever another entity
+ * points at them. The first UI.Identification entry is the column it shows.
+ */
+
+// ─── Users and roles ────────────────────────────────────────────────
+
+annotate service.Users with @(
+  cds.odata.valuelist,
+  UI: {
+    Identification: [{ Value: name }],
+    HeaderInfo: { TypeName: 'User', TypeNamePlural: 'Users', Title: { Value: name }, Description: { Value: email } },
+    LineItem  : [{ Value: name }, { Value: email }, { Value: role }, { Value: roles1_ID }]
   }
-};
-annotate one_True_Friend_WinSrv.Users with {
-  usersID @title: 'ID';
-  name @title: 'Name';
-  email @title: 'Email';
-  role @title: 'Role';
-  createdAt @title: 'Created At';
-  createdBy @title: 'Created By';
-  modifiedAt @title: 'Modified At';
-  modifiedBy @title: 'Modified By'
+) {
+  ID      @UI.Hidden  @Common: { Text: name, TextArrangement: #TextOnly };
+  usersID @title: 'User ID'  @Common.FieldControl: #ReadOnly;
+  name    @title: 'Name';
+  email   @title: 'Email';
+  role    @title: 'Job title';
+  roles1  @title: 'Role'     @Common: { Text: roles1.name, TextArrangement: #TextOnly };
 };
 
-annotate one_True_Friend_WinSrv.Users with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: usersID },
- { $Type: 'UI.DataField', Value: name },
- { $Type: 'UI.DataField', Value: email },
- { $Type: 'UI.DataField', Value: role },
-    { $Type: 'UI.DataField', Label: 'Role', Value: roles1_ID }
-];
+annotate service.Roles with @(
+  cds.odata.valuelist,
+  UI: {
+    Identification: [{ Value: name }],
+    HeaderInfo: { TypeName: 'Role', TypeNamePlural: 'Roles', Title: { Value: name } },
+    LineItem  : [{ Value: name }]
+  }
+) {
+  ID      @UI.Hidden  @Common: { Text: name, TextArrangement: #TextOnly };
+  rolesID @title: 'Role ID'  @Common.FieldControl: #ReadOnly;
+  name    @title: 'Name';
+};
 
-annotate one_True_Friend_WinSrv.Users with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: usersID },
- { $Type: 'UI.DataField', Value: name },
- { $Type: 'UI.DataField', Value: email },
- { $Type: 'UI.DataField', Value: role },
- { $Type: 'UI.DataField', Value: createdAt },
- { $Type: 'UI.DataField', Value: createdBy },
- { $Type: 'UI.DataField', Value: modifiedAt },
- { $Type: 'UI.DataField', Value: modifiedBy },
-    { $Type: 'UI.DataField', Label: 'Role', Value: roles1_ID }
+// ─── Workers ────────────────────────────────────────────────────────
+
+annotate service.WorkerProfiles with @(
+  UI: {
+    HeaderInfo         : { TypeName: 'Worker', TypeNamePlural: 'Workers', Title: { Value: user.name }, Description: { Value: workerProfilesID } },
+    SelectionFields    : [status, user_ID],
+    LineItem           : [
+      { Value: user_ID },
+      { Value: workerProfilesID, ![@HTML5.CssDefaults]: { width: '9rem' } },
+      { Value: status, Criticality: statusCriticality, ![@HTML5.CssDefaults]: { width: '8rem' } },
+      { Value: backgroundNarrative }
+    ],
+    PresentationVariant: { SortOrder: [{ Property: workerProfilesID }], Visualizations: ['@UI.LineItem'] },
+    Identification     : [{ $Type: 'UI.DataFieldForAction', Action: 'one_True_Friend_WinSrv.discoverSkills', Label: 'Discover Skills' }],
+    DataPoint #Status  : { Value: status, Title: 'Status', Criticality: statusCriticality },
+    HeaderFacets       : [{ $Type: 'UI.ReferenceFacet', Target: '@UI.DataPoint#Status' }],
+    FieldGroup #About  : { Data: [{ Value: user_ID }, { Value: status }, { Value: backgroundNarrative }] },
+    Facets             : [
+      { $Type: 'UI.ReferenceFacet', ID: 'About', Label: 'About', Target: '@UI.FieldGroup#About' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Skills', Label: 'Skills', Target: 'skills/@UI.LineItem' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Gaps', Label: 'Skill gaps', Target: 'skillGaps/@UI.LineItem#Worker' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Matches', Label: 'Job matches', Target: 'applications/@UI.LineItem#Worker' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Runs', Label: 'Agent runs', Target: 'agentRuns/@UI.PresentationVariant' }
+    ]
+  }
+) {
+  ID                  @UI.Hidden  @Common: { Text: user.name, TextArrangement: #TextOnly };
+  statusCriticality   @UI.Hidden;
+  workerProfilesID    @title: 'Worker ID'    @Common.FieldControl: #ReadOnly;
+  status              @title: 'Status';
+  backgroundNarrative @title: 'Background'   @UI.MultiLineText;
+  user                @title: 'Name'         @Common: { Text: user.name, TextArrangement: #TextOnly };
+};
+
+annotate service.WorkerSkills with @(
+  UI: {
+    HeaderInfo: { TypeName: 'Skill', TypeNamePlural: 'Skills', Title: { Value: skill.name } },
+    LineItem  : [{ Value: skill_ID }, { Value: proficiency }, { Value: source }, { Value: evidenceText }],
+    LineItem #Skill: [{ Value: worker_ID }, { Value: proficiency }, { Value: source }, { Value: evidenceText }]
+  }
+) {
+  ID           @UI.Hidden;
+  worker       @title: 'Worker'  @Common: { Text: worker.user.name, TextArrangement: #TextOnly };
+  skill        @title: 'Skill'   @Common: { Text: skill.name, TextArrangement: #TextOnly };
+  proficiency  @title: 'Proficiency (1 to 5)';
+  source       @title: 'Source';
+  evidenceText @title: 'Evidence in the background';
+};
+
+// ─── Skills ─────────────────────────────────────────────────────────
+
+annotate service.Skills with @(
+  cds.odata.valuelist,
+  UI: {
+    Identification     : [{ Value: name }],
+    HeaderInfo         : { TypeName: 'Skill', TypeNamePlural: 'Skills', Title: { Value: name }, Description: { Value: skillsID } },
+    SelectionFields    : [skillType, category_ID],
+    LineItem           : [{ Value: name }, { Value: skillType }, { Value: category_ID }, { Value: skillsID }],
+    PresentationVariant: { SortOrder: [{ Property: name }], Visualizations: ['@UI.LineItem'] },
+    FieldGroup #Main   : { Data: [{ Value: name }, { Value: skillType }, { Value: category_ID }] },
+    Facets             : [
+      { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'Skill', Target: '@UI.FieldGroup#Main' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Workers', Label: 'Workers with this skill', Target: 'workerSkills/@UI.LineItem#Skill' }
+    ]
+  }
+) {
+  ID        @UI.Hidden  @Common: { Text: name, TextArrangement: #TextOnly };
+  skillsID  @title: 'Skill ID'  @Common.FieldControl: #ReadOnly;
+  name      @title: 'Name';
+  skillType @title: 'Type';
+  category  @title: 'Category'  @Common: { Text: category.name, TextArrangement: #TextOnly };
+};
+
+annotate service.SkillCategories with @(
+  cds.odata.valuelist,
+  UI: {
+    Identification: [{ Value: name }],
+    HeaderInfo: { TypeName: 'Skill Category', TypeNamePlural: 'Skill Categories', Title: { Value: name } },
+    LineItem  : [{ Value: name }]
+  }
+) {
+  ID                @UI.Hidden  @Common: { Text: name, TextArrangement: #TextOnly };
+  skillCategoriesID @title: 'Category ID'  @Common.FieldControl: #ReadOnly;
+  name              @title: 'Name';
+};
+
+// ─── Employers and jobs ─────────────────────────────────────────────
+
+annotate service.Employers with @(
+  cds.odata.valuelist,
+  UI: {
+    HeaderInfo           : { TypeName: 'Employer', TypeNamePlural: 'Employers', Title: { Value: name }, Description: { Value: industry } },
+    SelectionFields      : [industry],
+    LineItem             : [
+      { Value: name },
+      { Value: industry },
+      { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Readiness', Label: 'Readiness score' }
+    ],
+    PresentationVariant  : { SortOrder: [{ Property: readinessScore }], Visualizations: ['@UI.LineItem'] },
+    Identification       : [{ Value: name }, { $Type: 'UI.DataFieldForAction', Action: 'one_True_Friend_WinSrv.runBiasAudit', Label: 'Run Bias Audit' }],
+    DataPoint #Readiness : { Value: readinessScore, Title: 'Readiness score', TargetValue: 100, Visualization: #Progress, Criticality: readinessCriticality },
+    HeaderFacets         : [{ $Type: 'UI.ReferenceFacet', Target: '@UI.DataPoint#Readiness' }],
+    FieldGroup #Main     : { Data: [{ Value: name }, { Value: industry }, { Value: employersID }] },
+    Facets               : [
+      { $Type: 'UI.ReferenceFacet', ID: 'BiasFlags', Label: 'Bias findings', Target: 'biasFlags/@UI.PresentationVariant' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Jobs', Label: 'Job postings', Target: 'jobs/@UI.LineItem#Employer' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'Employer', Target: '@UI.FieldGroup#Main' }
+    ]
+  }
+) {
+  ID                   @UI.Hidden  @Common: { Text: name, TextArrangement: #TextOnly };
+  readinessCriticality @UI.Hidden;
+  employersID          @title: 'Employer ID'      @Common.FieldControl: #ReadOnly;
+  name                 @title: 'Name';
+  industry             @title: 'Industry';
+  readinessScore       @title: 'Readiness score'  @Common.FieldControl: #ReadOnly;
+};
+
+annotate service.BiasFlags with @(
+  UI: {
+    HeaderInfo         : { TypeName: 'Bias Finding', TypeNamePlural: 'Bias Findings', Title: { Value: matchedText } },
+    LineItem           : [
+      { Value: matchedText },
+      { Value: severity, Criticality: severityCriticality },
+      { Value: job_ID },
+      { Value: suggestion },
+      { Value: status, Criticality: statusCriticality },
+      { Value: reviewNote },
+      { Value: reviewedBy },
+      { $Type: 'UI.DataFieldForAction', Action: 'one_True_Friend_WinSrv.confirmFlag', Label: 'Confirm' },
+      { $Type: 'UI.DataFieldForAction', Action: 'one_True_Friend_WinSrv.dismissFlag', Label: 'Dismiss' }
+    ],
+    PresentationVariant: { SortOrder: [{ Property: status, Descending: true }, { Property: severity }], Visualizations: ['@UI.LineItem'] }
+  }
+) {
+  ID                  @UI.Hidden;
+  severityCriticality @UI.Hidden;
+  statusCriticality   @UI.Hidden;
+  matchedText         @title: 'Wording';
+  type                @title: 'Type';
+  severity            @title: 'Severity';
+  suggestion          @title: 'Suggestion';
+  status              @title: 'Decision';
+  reviewNote          @title: 'Review note';
+  reviewedBy          @title: 'Reviewed by';
+  reviewedAt          @title: 'Reviewed at';
+  job                 @title: 'Job'       @Common: { Text: job.title, TextArrangement: #TextOnly };
+  employer            @title: 'Employer'  @Common: { Text: employer.name, TextArrangement: #TextOnly };
+};
+
+annotate service.Jobs with @(
+  cds.odata.valuelist,
+  UI: {
+    Identification     : [{ Value: title }],
+    HeaderInfo         : { TypeName: 'Job', TypeNamePlural: 'Jobs', Title: { Value: title }, Description: { Value: employer.name } },
+    SelectionFields    : [status, employer_ID],
+    LineItem           : [{ Value: title }, { Value: employer_ID }, { Value: status }, { Value: openings }, { Value: requiredSkills }, { Value: location }],
+    LineItem #Employer : [{ Value: title }, { Value: status }, { Value: openings }, { Value: requiredSkills }, { Value: location }],
+    PresentationVariant: { SortOrder: [{ Property: title }], Visualizations: ['@UI.LineItem'] },
+    FieldGroup #Main   : { Data: [{ Value: title }, { Value: employer_ID }, { Value: status }, { Value: description }] },
+    FieldGroup #Needs  : { Data: [{ Value: requiredSkills }, { Value: requiredProficiency }, { Value: openings }] },
+    FieldGroup #Terms  : { Data: [{ Value: location }, { Value: deadline }, { Value: availability }, { Value: workConditions }, { Value: payInformation }] },
+    Facets             : [
+      {
+        $Type : 'UI.CollectionFacet',
+        ID    : 'General',
+        Label : 'Job',
+        Facets: [
+          { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'Posting', Target: '@UI.FieldGroup#Main' },
+          { $Type: 'UI.ReferenceFacet', ID: 'Needs', Label: 'Requirements', Target: '@UI.FieldGroup#Needs' },
+          { $Type: 'UI.ReferenceFacet', ID: 'Terms', Label: 'Conditions', Target: '@UI.FieldGroup#Terms' }
+        ]
+      },
+      { $Type: 'UI.ReferenceFacet', ID: 'Applications', Label: 'Workers', Target: 'applications/@UI.LineItem#Job' },
+      { $Type: 'UI.ReferenceFacet', ID: 'BiasFlags', Label: 'Bias findings', Target: 'biasFlags/@UI.PresentationVariant' }
+    ]
+  }
+) {
+  ID                  @UI.Hidden  @Common: { Text: title, TextArrangement: #TextOnly };
+  jobsID              @title: 'Job ID'  @Common.FieldControl: #ReadOnly;
+  title               @title: 'Title';
+  description         @title: 'Description'                        @UI.MultiLineText;
+  requiredSkills      @title: 'Required skills (comma separated)'  @UI.MultiLineText;
+  requiredProficiency @title: 'Required proficiency (1 to 5)';
+  openings            @title: 'Openings';
+  location            @title: 'Location';
+  deadline            @title: 'Deadline';
+  availability        @title: 'Availability';
+  workConditions      @title: 'Work conditions'  @UI.MultiLineText;
+  payInformation      @title: 'Pay';
+  status              @title: 'Status';
+  employer            @title: 'Employer'         @Common: { Text: employer.name, TextArrangement: #TextOnly };
+};
+
+annotate service.Applications with @(
+  UI: {
+    HeaderInfo         : { TypeName: 'Match', TypeNamePlural: 'Matches', Title: { Value: worker.user.name }, Description: { Value: job.title } },
+    SelectionFields    : [status, job_ID],
+    LineItem           : [{ Value: worker_ID }, { Value: job_ID }, { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Score', Label: 'Match score' }, { Value: status }],
+    LineItem #Worker   : [{ Value: job_ID }, { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Score', Label: 'Match score' }, { Value: status }],
+    LineItem #Job      : [{ Value: worker_ID }, { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Score', Label: 'Match score' }, { Value: status }],
+    PresentationVariant: { SortOrder: [{ Property: matchScore, Descending: true }], Visualizations: ['@UI.LineItem'] },
+    DataPoint #Score   : { Value: matchScore, Title: 'Match score', TargetValue: 100, Visualization: #Progress, Criticality: scoreCriticality }
+  }
+) {
+  ID               @UI.Hidden;
+  scoreCriticality @UI.Hidden;
+  applicationsID   @title: 'Match ID'     @Common.FieldControl: #ReadOnly;
+  status           @title: 'Status';
+  matchScore       @title: 'Match score'  @Common.FieldControl: #ReadOnly;
+  job              @title: 'Job'          @Common: { Text: job.title, TextArrangement: #TextOnly };
+  worker           @title: 'Worker'       @Common: { Text: worker.user.name, TextArrangement: #TextOnly };
+};
+
+// ─── Skill gaps and learning ────────────────────────────────────────
+
+annotate service.SkillGaps with @(
+  cds.odata.valuelist,
+  UI: {
+    Identification     : [{ Value: gapDescription }],
+    HeaderInfo         : { TypeName: 'Skill Gap', TypeNamePlural: 'Skill Gaps', Title: { Value: gapDescription }, Description: { Value: worker.user.name } },
+    SelectionFields    : [severity, worker_ID],
+    LineItem           : [{ Value: gapDescription }, { Value: worker_ID }, { Value: severity, Criticality: severityCriticality }, { Value: skill_ID }],
+    LineItem #Worker   : [{ Value: gapDescription }, { Value: severity, Criticality: severityCriticality }, { Value: skill_ID }],
+    PresentationVariant: { SortOrder: [{ Property: gapDescription }], Visualizations: ['@UI.LineItem'] }
+  }
+) {
+  ID                  @UI.Hidden  @Common: { Text: gapDescription, TextArrangement: #TextOnly };
+  severityCriticality @UI.Hidden;
+  skillGapsID         @title: 'Gap ID'  @Common.FieldControl: #ReadOnly;
+  gapDescription      @title: 'Missing skill';
+  severity            @title: 'Severity';
+  worker              @title: 'Worker'            @Common: { Text: worker.user.name, TextArrangement: #TextOnly };
+  skill               @title: 'Catalogue skill'   @Common: { Text: skill.name, TextArrangement: #TextOnly };
+};
+
+annotate service.LearningPathways with @(
+  UI: {
+    HeaderInfo         : { TypeName: 'Learning Pathway', TypeNamePlural: 'Learning Pathways', Title: { Value: name }, Description: { Value: provider } },
+    SelectionFields    : [skillGap.worker_ID, provider],
+    LineItem           : [
+      { Value: name },
+      { Value: skillGap.worker_ID },
+      { Value: skillGap_ID },
+      { Value: skillGap.severity, Criticality: skillGap.severityCriticality },
+      { Value: durationDays },
+      { $Type: 'UI.DataFieldForAnnotation', Target: '@UI.DataPoint#Progress', Label: 'Progress' },
+      { $Type: 'UI.DataFieldWithUrl', Value: provider, Url: url, Label: 'Find the course' }
+    ],
+    PresentationVariant: { SortOrder: [{ Property: name }], Visualizations: ['@UI.LineItem'] },
+    DataPoint #Progress: { Value: progress, Title: 'Progress', TargetValue: 100, Visualization: #Progress, Criticality: progressCriticality },
+    HeaderFacets       : [{ $Type: 'UI.ReferenceFacet', Target: '@UI.DataPoint#Progress' }],
+    FieldGroup #Course : { Data: [{ Value: name }, { Value: provider }, { Value: durationDays }, { Value: url }, { Value: progress }] },
+    FieldGroup #Gap    : { Data: [{ Value: skillGap_ID }, { Value: skillGap.worker_ID }, { Value: skillGap.severity, Criticality: skillGap.severityCriticality }] },
+    Facets             : [
+      { $Type: 'UI.ReferenceFacet', ID: 'Course', Label: 'Course', Target: '@UI.FieldGroup#Course' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Gap', Label: 'Skill gap it closes', Target: '@UI.FieldGroup#Gap' }
+    ]
+  }
+) {
+  ID                  @UI.Hidden;
+  progressCriticality @UI.Hidden;
+  learningPathwaysID  @title: 'Pathway ID'  @Common.FieldControl: #ReadOnly;
+  name                @title: 'Name'        @mandatory;
+  provider            @title: 'Provider';
+  durationDays        @title: 'Days';
+  url                 @title: 'Link'        @Core.IsURL;
+  progress            @title: 'Progress (%)';
+  skillGap            @title: 'Skill gap'   @Common: { Text: skillGap.gapDescription, TextArrangement: #TextOnly };
+};
+
+// ─── Field surveys ──────────────────────────────────────────────────
+
+annotate service.Households with @(
+  UI: {
+    HeaderInfo         : { TypeName: 'Household', TypeNamePlural: 'Households', Title: { Value: address }, Description: { Value: region } },
+    SelectionFields    : [region, surveyor_ID],
+    LineItem           : [{ Value: address }, { Value: region }, { Value: contactName }, { Value: surveyor_ID }, { Value: modifiedAt }],
+    PresentationVariant: { SortOrder: [{ Property: address }], Visualizations: ['@UI.LineItem'] },
+    FieldGroup #Main   : { Data: [{ Value: address }, { Value: region }, { Value: contactName }, { Value: surveyor_ID }] },
+    Facets             : [
+      { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'Household', Target: '@UI.FieldGroup#Main' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Surveys', Label: 'People surveyed', Target: 'surveys/@UI.LineItem' }
+    ]
+  }
+) {
+  ID           @UI.Hidden;
+  householdsID @title: 'Household ID'  @Common.FieldControl: #ReadOnly;
+  address      @title: 'Address';
+  region       @title: 'Region';
+  contactName  @title: 'Contact';
+  surveyor     @title: 'Surveyor'      @Common: { Text: surveyor.name, TextArrangement: #TextOnly };
+};
+
+annotate service.PersonSurveys with @(
+  UI: {
+    HeaderInfo       : { TypeName: 'Survey', TypeNamePlural: 'Surveys', Title: { Value: personName }, Description: { Value: currentActivity } },
+    LineItem         : [
+      { Value: personName },
+      { Value: surveyDate },
+      { Value: currentActivity },
+      { Value: consentGiven },
+      { Value: workerProfile_ID },
+      { $Type: 'UI.DataFieldForAction', Action: 'one_True_Friend_WinSrv.registerWorker', Label: 'Register as Worker' }
+    ],
+    Identification   : [{ $Type: 'UI.DataFieldForAction', Action: 'one_True_Friend_WinSrv.registerWorker', Label: 'Register as Worker' }],
+    FieldGroup #Main : { Data: [{ Value: personName }, { Value: surveyDate }, { Value: currentActivity }, { Value: capabilities }] },
+    FieldGroup #State: { Data: [{ Value: consentGiven }, { Value: workerProfile_ID }] },
+    Facets           : [
+      { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'Person', Target: '@UI.FieldGroup#Main' },
+      { $Type: 'UI.ReferenceFacet', ID: 'State', Label: 'Registration', Target: '@UI.FieldGroup#State' }
+    ]
+  }
+) {
+  ID              @UI.Hidden;
+  personName      @title: 'Name';
+  surveyDate      @title: 'Survey date';
+  currentActivity @title: 'What they do now';
+  capabilities    @title: 'What they can do, in their own words'  @UI.MultiLineText;
+  consentGiven    @title: 'Agrees to be matched with jobs';
+  workerProfile   @title: 'Registered as'  @Common: { Text: workerProfile.user.name, TextArrangement: #TextOnly, FieldControl: #ReadOnly };
+};
+
+// ─── Agents and audit log ───────────────────────────────────────────
+
+annotate service.OrchestrationRuns with @(
+  UI: {
+    HeaderInfo         : { TypeName: 'Pipeline Run', TypeNamePlural: 'Pipeline Runs', Title: { Value: worker.user.name }, Description: { Value: job.title } },
+    SelectionFields    : [status, worker_ID],
+    LineItem           : [{ Value: startedAt }, { Value: worker_ID }, { Value: job_ID }, { Value: status, Criticality: statusCriticality }, { Value: reviewDecision }, { Value: reviewedBy }],
+    PresentationVariant: { SortOrder: [{ Property: startedAt, Descending: true }], Visualizations: ['@UI.LineItem'] },
+    DataPoint #Status  : { Value: status, Title: 'Status', Criticality: statusCriticality },
+    HeaderFacets       : [{ $Type: 'UI.ReferenceFacet', Target: '@UI.DataPoint#Status' }],
+    FieldGroup #Main   : { Data: [{ Value: worker_ID }, { Value: job_ID }, { Value: startedAt }, { Value: completedAt }] },
+    FieldGroup #Review : { Data: [{ Value: reviewDecision }, { Value: reviewNote }, { Value: reviewedBy }, { Value: reviewedAt }] },
+    Facets             : [
+      { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'Run', Target: '@UI.FieldGroup#Main' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Agents', Label: 'Agents', Target: 'agentRuns/@UI.PresentationVariant' },
+      { $Type: 'UI.ReferenceFacet', ID: 'Review', Label: 'Human review', Target: '@UI.FieldGroup#Review' }
+    ]
+  }
+) {
+  ID                @UI.Hidden;
+  statusCriticality @UI.Hidden;
+  currentAgent      @title: 'Current agent';
+  status            @title: 'Status';
+  startedAt         @title: 'Started';
+  completedAt       @title: 'Finished';
+  reviewDecision    @title: 'Decision';
+  reviewNote        @title: 'Review note';
+  reviewedBy        @title: 'Reviewed by';
+  reviewedAt        @title: 'Reviewed at';
+  worker            @title: 'Worker'      @Common: { Text: worker.user.name, TextArrangement: #TextOnly };
+  job               @title: 'Target job'  @Common: { Text: job.title, TextArrangement: #TextOnly };
+};
+
+annotate service.AgentRuns with @(
+  UI: {
+    HeaderInfo         : { TypeName: 'Agent Run', TypeNamePlural: 'Agent Runs', Title: { Value: agentName } },
+    LineItem           : [
+      { Value: agentName },
+      { Value: status, Criticality: statusCriticality },
+      { Value: resultSummary },
+      { Value: confidence },
+      { Value: requiresHumanReview },
+      { Value: startedAt }
+    ],
+    PresentationVariant: { SortOrder: [{ Property: startedAt, Descending: true }], Visualizations: ['@UI.LineItem'] }
+  }
+) {
+  ID                  @UI.Hidden;
+  statusCriticality   @UI.Hidden;
+  agentName           @title: 'Agent';
+  status              @title: 'Status';
+  resultSummary       @title: 'Result';
+  confidence          @title: 'Confidence (%)';
+  requiresHumanReview @title: 'Needs review';
+  humanReviewNote     @title: 'Why it needs review';
+  startedAt           @title: 'Started';
+  completedAt         @title: 'Finished';
+  errorMessage        @title: 'Error';
+};
+
+annotate service.AuditLogs with @(
+  UI: {
+    HeaderInfo         : { TypeName: 'Audit Entry', TypeNamePlural: 'Audit Log', Title: { Value: action } },
+    SelectionFields    : [timestamp],
+    LineItem           : [{ Value: timestamp }, { Value: action }, { Value: createdBy }],
+    PresentationVariant: { SortOrder: [{ Property: timestamp, Descending: true }], Visualizations: ['@UI.LineItem'] }
+  }
+) {
+  ID          @UI.Hidden;
+  auditLogsID @title: 'Entry ID';
+  action      @title: 'Action';
+  timestamp   @title: 'Time';
+  user        @title: 'User'  @Common: { Text: user.name, TextArrangement: #TextOnly };
+};
+
+// ─── Dropdowns and value helps ──────────────────────────────────────
+
+annotate service.WorkerProfiles with { status @Common: { ValueListWithFixedValues, ValueList: {
+  CollectionPath: 'Codes', Parameters: [
+    { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'worker-status' },
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: status, ValueListProperty: 'code' }
   ]
-};
+} } };
 
-annotate one_True_Friend_WinSrv.Users with {
-  roles1 @Common.Text: { $value: roles1.rolesID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.Users with {
-  roles @Common.Label: 'Roles';
-  roles1 @Common.Label: 'Role'
-};
-
-annotate one_True_Friend_WinSrv.Users with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.Users with @UI.SelectionFields: [
-  roles1_ID
-];
-
-annotate one_True_Friend_WinSrv.Roles with @UI.HeaderInfo: { TypeName: 'Role', TypeNamePlural: 'Roles', Title: { Value: rolesID } };
-annotate one_True_Friend_WinSrv.Roles with {
-  ID @UI.Hidden @Common.Text: { $value: rolesID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.Roles with @UI.Identification: [{ Value: rolesID }];
-annotate one_True_Friend_WinSrv.Roles with {
-  users1 @Common.ValueList: {
-    CollectionPath: 'Users',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: users1_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'usersID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'name'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'email'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'role'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.Roles with {
-  rolesID @title: 'ID';
-  name @title: 'Name'
-};
-
-annotate one_True_Friend_WinSrv.Roles with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: rolesID },
- { $Type: 'UI.DataField', Value: name },
-    { $Type: 'UI.DataField', Label: 'User', Value: users1_ID }
-];
-
-annotate one_True_Friend_WinSrv.Roles with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: rolesID },
- { $Type: 'UI.DataField', Value: name },
-    { $Type: 'UI.DataField', Label: 'User', Value: users1_ID }
+annotate service.Skills with { skillType @Common: { ValueListWithFixedValues, ValueList: {
+  CollectionPath: 'Codes', Parameters: [
+    { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'skill-type' },
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: skillType, ValueListProperty: 'code' }
   ]
-};
+} } };
 
-annotate one_True_Friend_WinSrv.Roles with {
-  users1 @Common.Text: { $value: users1.usersID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.Roles with {
-  users @Common.Label: 'Users';
-  users1 @Common.Label: 'User'
-};
-
-annotate one_True_Friend_WinSrv.Roles with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.Roles with @UI.SelectionFields: [
-  users1_ID
-];
-
-annotate one_True_Friend_WinSrv.WorkerProfiles with @UI.HeaderInfo: { TypeName: 'WorkerProfile', TypeNamePlural: 'WorkerProfiles', Title: { Value: workerProfilesID } };
-annotate one_True_Friend_WinSrv.WorkerProfiles with {
-  ID @UI.Hidden @Common.Text: { $value: workerProfilesID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.WorkerProfiles with @UI.Identification: [{ Value: workerProfilesID }];
-annotate one_True_Friend_WinSrv.WorkerProfiles with {
-  user @Common.ValueList: {
-    CollectionPath: 'Users',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: user_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'usersID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'name'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'email'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'role'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.WorkerProfiles with {
-  workerProfilesID @title: 'ID';
-  status @title: 'Status';
-  createdAt @title: 'Created At';
-  createdBy @title: 'Created By';
-  modifiedAt @title: 'Modified At';
-  modifiedBy @title: 'Modified By'
-};
-
-annotate one_True_Friend_WinSrv.WorkerProfiles with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: workerProfilesID },
- { $Type: 'UI.DataField', Value: status },
-    { $Type: 'UI.DataField', Label: 'User', Value: user_ID }
-];
-
-annotate one_True_Friend_WinSrv.WorkerProfiles with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: workerProfilesID },
- { $Type: 'UI.DataField', Value: status },
- { $Type: 'UI.DataField', Value: createdAt },
- { $Type: 'UI.DataField', Value: createdBy },
- { $Type: 'UI.DataField', Value: modifiedAt },
- { $Type: 'UI.DataField', Value: modifiedBy },
-    { $Type: 'UI.DataField', Label: 'User', Value: user_ID }
+annotate service.WorkerSkills with { source @Common: { ValueListWithFixedValues, ValueList: {
+  CollectionPath: 'Codes', Parameters: [
+    { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'skill-source' },
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: source, ValueListProperty: 'code' }
   ]
-};
+} } };
 
-annotate one_True_Friend_WinSrv.WorkerProfiles with {
-  user @Common.Text: { $value: user.usersID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.WorkerProfiles with {
-  user @Common.Label: 'User';
-  skills @Common.Label: 'Skills'
-};
-
-annotate one_True_Friend_WinSrv.WorkerProfiles with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' },
-  { $Type : 'UI.ReferenceFacet', ID : 'WorkerSkills', Target : 'skills/@UI.LineItem' }
-];
-
-annotate one_True_Friend_WinSrv.WorkerProfiles with @UI.SelectionFields: [
-  user_ID
-];
-
-annotate one_True_Friend_WinSrv.Skills with @UI.HeaderInfo: { TypeName: 'Skill', TypeNamePlural: 'Skills', Title: { Value: skillsID } };
-annotate one_True_Friend_WinSrv.Skills with {
-  ID @UI.Hidden @Common.Text: { $value: skillsID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.Skills with @UI.Identification: [{ Value: skillsID }];
-annotate one_True_Friend_WinSrv.Skills with {
-  category @Common.ValueList: {
-    CollectionPath: 'SkillCategories',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: category_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'skillCategoriesID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'name'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.Skills with {
-  skillsID @title: 'ID';
-  name @title: 'Name';
-  createdAt @title: 'Created At';
-  createdBy @title: 'Created By';
-  modifiedAt @title: 'Modified At';
-  modifiedBy @title: 'Modified By'
-};
-
-annotate one_True_Friend_WinSrv.Skills with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: skillsID },
- { $Type: 'UI.DataField', Value: name },
-    { $Type: 'UI.DataField', Label: 'Category', Value: category_ID }
-];
-
-annotate one_True_Friend_WinSrv.Skills with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: skillsID },
- { $Type: 'UI.DataField', Value: name },
- { $Type: 'UI.DataField', Value: createdAt },
- { $Type: 'UI.DataField', Value: createdBy },
- { $Type: 'UI.DataField', Value: modifiedAt },
- { $Type: 'UI.DataField', Value: modifiedBy },
-    { $Type: 'UI.DataField', Label: 'Category', Value: category_ID }
+annotate service.Jobs with { status @Common: { ValueListWithFixedValues, ValueList: {
+  CollectionPath: 'Codes', Parameters: [
+    { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'job-status' },
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: status, ValueListProperty: 'code' }
   ]
-};
+} } };
 
-annotate one_True_Friend_WinSrv.Skills with {
-  category @Common.Text: { $value: category.skillCategoriesID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.Skills with {
-  workerSkills @Common.Label: 'Worker Skills';
-  category @Common.Label: 'Category'
-};
-
-annotate one_True_Friend_WinSrv.Skills with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.Skills with @UI.SelectionFields: [
-  category_ID
-];
-
-annotate one_True_Friend_WinSrv.SkillCategories with @UI.HeaderInfo: { TypeName: 'SkillCategory', TypeNamePlural: 'SkillCategories', Title: { Value: skillCategoriesID } };
-annotate one_True_Friend_WinSrv.SkillCategories with {
-  ID @UI.Hidden @Common.Text: { $value: skillCategoriesID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.SkillCategories with @UI.Identification: [{ Value: skillCategoriesID }];
-annotate one_True_Friend_WinSrv.SkillCategories with {
-  skillCategoriesID @title: 'ID';
-  name @title: 'Name'
-};
-
-annotate one_True_Friend_WinSrv.SkillCategories with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: skillCategoriesID },
- { $Type: 'UI.DataField', Value: name }
-];
-
-annotate one_True_Friend_WinSrv.SkillCategories with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: skillCategoriesID },
- { $Type: 'UI.DataField', Value: name }
+annotate service.Applications with { status @Common: { ValueListWithFixedValues, ValueList: {
+  CollectionPath: 'Codes', Parameters: [
+    { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'application-status' },
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: status, ValueListProperty: 'code' }
   ]
-};
+} } };
 
-annotate one_True_Friend_WinSrv.SkillCategories with {
-  skills @Common.Label: 'Skills'
-};
-
-annotate one_True_Friend_WinSrv.SkillCategories with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.SkillCategories with @UI.SelectionFields: [
-  skillCategoriesID
-];
-
-annotate one_True_Friend_WinSrv.WorkerSkills with @UI.HeaderInfo: { TypeName: 'WorkerSkill', TypeNamePlural: 'WorkerSkills' };
-annotate one_True_Friend_WinSrv.WorkerSkills with {
-  worker @Common.ValueList: {
-    CollectionPath: 'WorkerProfiles',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: worker_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'workerProfilesID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'status'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.WorkerSkills with {
-  skill @Common.ValueList: {
-    CollectionPath: 'Skills',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: skill_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'skillsID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'name'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.WorkerSkills with {
-  evidence @Common.ValueList: {
-    CollectionPath: 'SkillEvidence',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: evidence_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'skillEvidenceID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'fileUrl'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.WorkerSkills with @UI.LineItem: [
-    { $Type: 'UI.DataField', Label: 'Skill', Value: skill_ID },
-    { $Type: 'UI.DataField', Label: 'Evidence', Value: evidence_ID }
-];
-
-annotate one_True_Friend_WinSrv.WorkerSkills with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
-    { $Type: 'UI.DataField', Label: 'Skill', Value: skill_ID },
-    { $Type: 'UI.DataField', Label: 'Evidence', Value: evidence_ID }
+annotate service.SkillGaps with { severity @Common: { ValueListWithFixedValues, ValueList: {
+  CollectionPath: 'Codes', Parameters: [
+    { $Type: 'Common.ValueListParameterConstant', ValueListProperty: 'list', Constant: 'severity' },
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: severity, ValueListProperty: 'code' }
   ]
+} } };
+
+annotate service.Codes with {
+  list @UI.Hidden;
+  code @title: 'Value';
 };
 
-annotate one_True_Friend_WinSrv.WorkerSkills with {
-  worker @Common.Text: { $value: worker.workerProfilesID, ![@UI.TextArrangement]: #TextOnly };
-  skill @Common.Text: { $value: skill.skillsID, ![@UI.TextArrangement]: #TextOnly };
-  evidence @Common.Text: { $value: evidence.skillEvidenceID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.WorkerSkills with {
-  worker @Common.Label: 'Worker';
-  skill @Common.Label: 'Skill';
-  evidence @Common.Label: 'Evidence'
-};
-
-annotate one_True_Friend_WinSrv.WorkerSkills with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.WorkerSkills with @UI.SelectionFields: [
-  worker_ID,
-  skill_ID,
-  evidence_ID
-];
-
-annotate one_True_Friend_WinSrv.SkillEvidence with @UI.HeaderInfo: { TypeName: 'SkillEvidence', TypeNamePlural: 'SkillEvidences', Title: { Value: skillEvidenceID } };
-annotate one_True_Friend_WinSrv.SkillEvidence with {
-  ID @UI.Hidden @Common.Text: { $value: skillEvidenceID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.SkillEvidence with @UI.Identification: [{ Value: skillEvidenceID }];
-annotate one_True_Friend_WinSrv.SkillEvidence with {
-  workerSkill @Common.ValueList: {
-    CollectionPath: 'WorkerSkills',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: workerSkill_ID, 
-        ValueListProperty: 'ID'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.SkillEvidence with {
-  skillEvidenceID @title: 'ID';
-  fileUrl @title: 'File URL'
-};
-
-annotate one_True_Friend_WinSrv.SkillEvidence with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: skillEvidenceID },
- { $Type: 'UI.DataField', Value: fileUrl },
-    { $Type: 'UI.DataField', Label: 'Worker Skill', Value: workerSkill_ID }
-];
-
-annotate one_True_Friend_WinSrv.SkillEvidence with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: skillEvidenceID },
- { $Type: 'UI.DataField', Value: fileUrl },
-    { $Type: 'UI.DataField', Label: 'Worker Skill', Value: workerSkill_ID }
+// Workers are picked by name, which is stored on the user
+annotate service.WorkerSkills with { worker @Common.ValueList: {
+  CollectionPath: 'WorkerProfiles', Parameters: [
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: worker_ID, ValueListProperty: 'ID' },
+    { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'workerProfilesID' },
+    { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'status' }
   ]
-};
+} };
 
-annotate one_True_Friend_WinSrv.SkillEvidence with {
-  workerSkill @Common.Label: 'Worker Skill'
-};
-
-annotate one_True_Friend_WinSrv.SkillEvidence with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.SkillEvidence with @UI.SelectionFields: [
-  workerSkill_ID
-];
-
-annotate one_True_Friend_WinSrv.Jobs with @UI.HeaderInfo: { TypeName: 'Job', TypeNamePlural: 'Jobs', Title: { Value: jobsID } };
-annotate one_True_Friend_WinSrv.Jobs with {
-  ID @UI.Hidden @Common.Text: { $value: jobsID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.Jobs with @UI.Identification: [{ Value: jobsID }];
-annotate one_True_Friend_WinSrv.Jobs with {
-  employer @Common.ValueList: {
-    CollectionPath: 'Employers',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: employer_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'employersID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'name'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.Jobs with {
-  jobsID @title: 'ID';
-  title @title: 'Title';
-  status @title: 'Status';
-  createdAt @title: 'Created At';
-  createdBy @title: 'Created By';
-  modifiedAt @title: 'Modified At';
-  modifiedBy @title: 'Modified By'
-};
-
-annotate one_True_Friend_WinSrv.Jobs with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: jobsID },
- { $Type: 'UI.DataField', Value: title },
- { $Type: 'UI.DataField', Value: status },
-    { $Type: 'UI.DataField', Label: 'Employer', Value: employer_ID }
-];
-
-annotate one_True_Friend_WinSrv.Jobs with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: jobsID },
- { $Type: 'UI.DataField', Value: title },
- { $Type: 'UI.DataField', Value: status },
- { $Type: 'UI.DataField', Value: createdAt },
- { $Type: 'UI.DataField', Value: createdBy },
- { $Type: 'UI.DataField', Value: modifiedAt },
- { $Type: 'UI.DataField', Value: modifiedBy },
-    { $Type: 'UI.DataField', Label: 'Employer', Value: employer_ID }
+annotate service.Applications with { worker @Common.ValueList: {
+  CollectionPath: 'WorkerProfiles', Parameters: [
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: worker_ID, ValueListProperty: 'ID' },
+    { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'workerProfilesID' },
+    { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'status' }
   ]
-};
+} };
 
-annotate one_True_Friend_WinSrv.Jobs with {
-  employer @Common.Text: { $value: employer.employersID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.Jobs with {
-  employer @Common.Label: 'Employer';
-  applications @Common.Label: 'Applications'
-};
-
-annotate one_True_Friend_WinSrv.Jobs with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.Jobs with @UI.SelectionFields: [
-  employer_ID
-];
-
-annotate one_True_Friend_WinSrv.Employers with @UI.HeaderInfo: { TypeName: 'Employer', TypeNamePlural: 'Employers', Title: { Value: employersID } };
-annotate one_True_Friend_WinSrv.Employers with {
-  ID @UI.Hidden @Common.Text: { $value: employersID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.Employers with @UI.Identification: [{ Value: employersID }];
-annotate one_True_Friend_WinSrv.Employers with {
-  employersID @title: 'ID';
-  name @title: 'Name'
-};
-
-annotate one_True_Friend_WinSrv.Employers with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: employersID },
- { $Type: 'UI.DataField', Value: name }
-];
-
-annotate one_True_Friend_WinSrv.Employers with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: employersID },
- { $Type: 'UI.DataField', Value: name }
+annotate service.SkillGaps with { worker @Common.ValueList: {
+  CollectionPath: 'WorkerProfiles', Parameters: [
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: worker_ID, ValueListProperty: 'ID' },
+    { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'workerProfilesID' },
+    { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'status' }
   ]
-};
+} };
 
-annotate one_True_Friend_WinSrv.Employers with {
-  jobs @Common.Label: 'Jobs'
-};
-
-annotate one_True_Friend_WinSrv.Employers with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.Employers with @UI.SelectionFields: [
-  employersID
-];
-
-annotate one_True_Friend_WinSrv.Applications with @UI.HeaderInfo: { TypeName: 'Application', TypeNamePlural: 'Applications', Title: { Value: applicationsID } };
-annotate one_True_Friend_WinSrv.Applications with {
-  ID @UI.Hidden @Common.Text: { $value: applicationsID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.Applications with @UI.Identification: [{ Value: applicationsID }];
-annotate one_True_Friend_WinSrv.Applications with {
-  job @Common.ValueList: {
-    CollectionPath: 'Jobs',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: job_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'jobsID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'title'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'status'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.Applications with {
-  worker @Common.ValueList: {
-    CollectionPath: 'WorkerProfiles',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: worker_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'workerProfilesID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'status'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.Applications with {
-  applicationsID @title: 'ID';
-  status @title: 'Status'
-};
-
-annotate one_True_Friend_WinSrv.Applications with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: applicationsID },
- { $Type: 'UI.DataField', Value: status },
-    { $Type: 'UI.DataField', Label: 'Job', Value: job_ID },
-    { $Type: 'UI.DataField', Label: 'Worker', Value: worker_ID }
-];
-
-annotate one_True_Friend_WinSrv.Applications with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: applicationsID },
- { $Type: 'UI.DataField', Value: status },
-    { $Type: 'UI.DataField', Label: 'Job', Value: job_ID },
-    { $Type: 'UI.DataField', Label: 'Worker', Value: worker_ID }
+annotate service.OrchestrationRuns with { worker @Common.ValueList: {
+  CollectionPath: 'WorkerProfiles', Parameters: [
+    { $Type: 'Common.ValueListParameterInOut', LocalDataProperty: worker_ID, ValueListProperty: 'ID' },
+    { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'workerProfilesID' },
+    { $Type: 'Common.ValueListParameterDisplayOnly', ValueListProperty: 'status' }
   ]
-};
-
-annotate one_True_Friend_WinSrv.Applications with {
-  job @Common.Text: { $value: job.jobsID, ![@UI.TextArrangement]: #TextOnly };
-  worker @Common.Text: { $value: worker.workerProfilesID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.Applications with {
-  job @Common.Label: 'Job';
-  worker @Common.Label: 'Worker'
-};
-
-annotate one_True_Friend_WinSrv.Applications with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.Applications with @UI.SelectionFields: [
-  job_ID,
-  worker_ID
-];
-
-annotate one_True_Friend_WinSrv.SkillGaps with @UI.HeaderInfo: { TypeName: 'SkillGap', TypeNamePlural: 'SkillGaps', Title: { Value: skillGapsID } };
-annotate one_True_Friend_WinSrv.SkillGaps with {
-  ID @UI.Hidden @Common.Text: { $value: skillGapsID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.SkillGaps with @UI.Identification: [{ Value: skillGapsID }];
-annotate one_True_Friend_WinSrv.SkillGaps with {
-  worker @Common.ValueList: {
-    CollectionPath: 'WorkerProfiles',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: worker_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'workerProfilesID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'status'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.SkillGaps with {
-  skillGapsID @title: 'ID';
-  gapDescription @title: 'Gap Description';
-  createdAt @title: 'Created At';
-  createdBy @title: 'Created By';
-  modifiedAt @title: 'Modified At';
-  modifiedBy @title: 'Modified By'
-};
-
-annotate one_True_Friend_WinSrv.SkillGaps with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: skillGapsID },
- { $Type: 'UI.DataField', Value: gapDescription },
-    { $Type: 'UI.DataField', Label: 'Worker', Value: worker_ID }
-];
-
-annotate one_True_Friend_WinSrv.SkillGaps with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: skillGapsID },
- { $Type: 'UI.DataField', Value: gapDescription },
- { $Type: 'UI.DataField', Value: createdAt },
- { $Type: 'UI.DataField', Value: createdBy },
- { $Type: 'UI.DataField', Value: modifiedAt },
- { $Type: 'UI.DataField', Value: modifiedBy },
-    { $Type: 'UI.DataField', Label: 'Worker', Value: worker_ID }
-  ]
-};
-
-annotate one_True_Friend_WinSrv.SkillGaps with {
-  worker @Common.Text: { $value: worker.workerProfilesID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.SkillGaps with {
-  worker @Common.Label: 'Worker'
-};
-
-annotate one_True_Friend_WinSrv.SkillGaps with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.SkillGaps with @UI.SelectionFields: [
-  worker_ID
-];
-
-annotate one_True_Friend_WinSrv.LearningPathways with @UI.HeaderInfo: { TypeName: 'LearningPathway', TypeNamePlural: 'LearningPathways', Title: { Value: learningPathwaysID } };
-annotate one_True_Friend_WinSrv.LearningPathways with {
-  ID @UI.Hidden @Common.Text: { $value: learningPathwaysID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.LearningPathways with @UI.Identification: [{ Value: learningPathwaysID }];
-annotate one_True_Friend_WinSrv.LearningPathways with {
-  skillGap @Common.ValueList: {
-    CollectionPath: 'SkillGaps',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: skillGap_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'skillGapsID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'gapDescription'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.LearningPathways with {
-  learningPathwaysID @title: 'ID';
-  name @title: 'Name'
-};
-
-annotate one_True_Friend_WinSrv.LearningPathways with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: learningPathwaysID },
- { $Type: 'UI.DataField', Value: name },
-    { $Type: 'UI.DataField', Label: 'Skill Gap', Value: skillGap_ID }
-];
-
-annotate one_True_Friend_WinSrv.LearningPathways with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: learningPathwaysID },
- { $Type: 'UI.DataField', Value: name },
-    { $Type: 'UI.DataField', Label: 'Skill Gap', Value: skillGap_ID }
-  ]
-};
-
-annotate one_True_Friend_WinSrv.LearningPathways with {
-  skillGap @Common.Text: { $value: skillGap.skillGapsID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.LearningPathways with {
-  skillGap @Common.Label: 'Skill Gap'
-};
-
-annotate one_True_Friend_WinSrv.LearningPathways with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.LearningPathways with @UI.SelectionFields: [
-  skillGap_ID
-];
-
-annotate one_True_Friend_WinSrv.AuditLogs with @UI.HeaderInfo: { TypeName: 'AuditLog', TypeNamePlural: 'AuditLogs', Title: { Value: auditLogsID } };
-annotate one_True_Friend_WinSrv.AuditLogs with {
-  ID @UI.Hidden @Common.Text: { $value: auditLogsID, ![@UI.TextArrangement]: #TextOnly }
-};
-annotate one_True_Friend_WinSrv.AuditLogs with @UI.Identification: [{ Value: auditLogsID }];
-annotate one_True_Friend_WinSrv.AuditLogs with {
-  user @Common.ValueList: {
-    CollectionPath: 'Users',
-    Parameters    : [
-      {
-        $Type            : 'Common.ValueListParameterInOut',
-        LocalDataProperty: user_ID, 
-        ValueListProperty: 'ID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'usersID'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'name'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'email'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'role'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'createdBy'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedAt'
-      },
-      {
-        $Type            : 'Common.ValueListParameterDisplayOnly',
-        ValueListProperty: 'modifiedBy'
-      },
-    ],
-  }
-};
-annotate one_True_Friend_WinSrv.AuditLogs with {
-  auditLogsID @title: 'ID';
-  action @title: 'Action';
-  timestamp @title: 'Timestamp';
-  createdAt @title: 'Created At';
-  createdBy @title: 'Created By';
-  modifiedAt @title: 'Modified At';
-  modifiedBy @title: 'Modified By'
-};
-
-annotate one_True_Friend_WinSrv.AuditLogs with @UI.LineItem: [
- { $Type: 'UI.DataField', Value: auditLogsID },
- { $Type: 'UI.DataField', Value: action },
- { $Type: 'UI.DataField', Value: timestamp },
-    { $Type: 'UI.DataField', Label: 'User', Value: user_ID }
-];
-
-annotate one_True_Friend_WinSrv.AuditLogs with @UI.FieldGroup #Main: {
-  $Type: 'UI.FieldGroupType', Data: [
- { $Type: 'UI.DataField', Value: auditLogsID },
- { $Type: 'UI.DataField', Value: action },
- { $Type: 'UI.DataField', Value: timestamp },
- { $Type: 'UI.DataField', Value: createdAt },
- { $Type: 'UI.DataField', Value: createdBy },
- { $Type: 'UI.DataField', Value: modifiedAt },
- { $Type: 'UI.DataField', Value: modifiedBy },
-    { $Type: 'UI.DataField', Label: 'User', Value: user_ID }
-  ]
-};
-
-annotate one_True_Friend_WinSrv.AuditLogs with {
-  user @Common.Text: { $value: user.usersID, ![@UI.TextArrangement]: #TextOnly }
-};
-
-annotate one_True_Friend_WinSrv.AuditLogs with {
-  user @Common.Label: 'User'
-};
-
-annotate one_True_Friend_WinSrv.AuditLogs with @UI.Facets: [
-  { $Type: 'UI.ReferenceFacet', ID: 'Main', Label: 'General Information', Target: '@UI.FieldGroup#Main' }
-];
-
-annotate one_True_Friend_WinSrv.AuditLogs with @UI.SelectionFields: [
-  user_ID
-];
-
+} };

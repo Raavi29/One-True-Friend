@@ -4,13 +4,18 @@ using { One_True_Friend_Win as my } from '../db/schema.cds';
 @requires: 'authenticated-user'
 service one_True_Friend_WinSrv {
 
+  // The *Criticality fields hold the colour the apps show: 0 grey, 1 red, 2 orange, 3 green
+
   // ─── Existing entity projections ──────────────────────────────────
   @odata.draft.enabled
   entity Users as projection on my.Users;
   @odata.draft.enabled
   entity Roles as projection on my.Roles;
   @odata.draft.enabled
-  entity WorkerProfiles as projection on my.WorkerProfiles actions {
+  entity WorkerProfiles as projection on my.WorkerProfiles {
+    *,
+    case status when 'active' then 3 else 0 end as statusCriticality : Integer
+  } actions {
     // Run only the Skills Discovery agent and store what it finds
     @(
       Common.SideEffects: { TargetEntities: [ in.skills ] },
@@ -29,7 +34,10 @@ service one_True_Friend_WinSrv {
   @odata.draft.enabled
   entity Jobs as projection on my.Jobs;
   @odata.draft.enabled
-  entity Employers as projection on my.Employers actions {
+  entity Employers as projection on my.Employers {
+    *,
+    case when readinessScore >= 70 then 3 when readinessScore >= 40 then 2 when readinessScore >= 0 then 1 else 0 end as readinessCriticality : Integer
+  } actions {
     // Scan all open postings of this employer again
     @(
       Common.SideEffects: {
@@ -42,27 +50,46 @@ service one_True_Friend_WinSrv {
     action runBiasAudit() returns Employers;
   };
   @odata.draft.enabled
-  entity Applications as projection on my.Applications;
+  entity Applications as projection on my.Applications {
+    *,
+    case when matchScore >= 70 then 3 when matchScore >= 40 then 2 when matchScore >= 0 then 1 else 0 end as scoreCriticality : Integer
+  };
   @odata.draft.enabled
-  entity SkillGaps as projection on my.SkillGaps;
+  entity SkillGaps as projection on my.SkillGaps {
+    *,
+    case severity when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 0 end as severityCriticality : Integer
+  };
   @odata.draft.enabled
-  entity LearningPathways as projection on my.LearningPathways;
+  entity LearningPathways as projection on my.LearningPathways {
+    *,
+    case when progress >= 100 then 3 when progress > 0 then 2 else 0 end as progressCriticality : Integer
+  };
   @readonly
   entity AuditLogs as projection on my.AuditLogs;
 
+  // Allowed values of the status, type and severity fields
+  @readonly
+  entity Codes as projection on my.Codes;
+
   // ─── Bias findings, decided by a person ───────────────────────────
   @readonly
-  entity BiasFlags as projection on my.BiasFlags actions {
+  entity BiasFlags as projection on my.BiasFlags {
+    *,
+    case severity when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 0 end as severityCriticality : Integer,
+    case status when 'open' then 2 when 'confirmed' then 1 else 3 end as statusCriticality : Integer
+  } actions {
     // The wording is a problem and has to change
     @(
       Common.SideEffects: { TargetProperties: [ 'in/status', 'in/reviewNote', 'in/reviewedBy', 'in/reviewedAt' ] },
-      cds.odata.bindingparameter.name: 'in'
+      cds.odata.bindingparameter.name: 'in',
+      Core.OperationAvailable: { $edmJson: { $Eq: [{ $Path: 'in/status' }, 'open'] } }
     )
     action confirmFlag(note: String(1000) @title: 'Note') returns BiasFlags;
     // The wording is fine in this context
     @(
       Common.SideEffects: { TargetProperties: [ 'in/status', 'in/reviewNote', 'in/reviewedBy', 'in/reviewedAt' ] },
-      cds.odata.bindingparameter.name: 'in'
+      cds.odata.bindingparameter.name: 'in',
+      Core.OperationAvailable: { $edmJson: { $Eq: [{ $Path: 'in/status' }, 'open'] } }
     )
     action dismissFlag(note: String(1000) @title: 'Reason' @mandatory) returns BiasFlags;
   };
@@ -82,9 +109,15 @@ service one_True_Friend_WinSrv {
 
   // ─── Agent workflow projections ───────────────────────────────────
   @readonly
-  entity AgentRuns as projection on my.AgentRuns;
+  entity AgentRuns as projection on my.AgentRuns {
+    *,
+    case when status = 'failed' then 1 when requiresHumanReview = true then 2 when status = 'completed' then 3 else 0 end as statusCriticality : Integer
+  };
   @readonly
-  entity OrchestrationRuns as projection on my.OrchestrationRuns;
+  entity OrchestrationRuns as projection on my.OrchestrationRuns {
+    *,
+    case status when 'completed' then 3 when 'review-needed' then 2 when 'failed' then 1 when 'rejected' then 1 else 0 end as statusCriticality : Integer
+  };
 
   // ─── Orchestration actions ────────────────────────────────────────
 
