@@ -41,7 +41,7 @@ after(async () => {
 /** Open an app, hand its page to the test and fail on any error the page or the service reports. */
 async function withApp(app, use) {
   const context = await browser.newContext({ httpCredentials: { username: 'alice', password: '' }, viewport: { width: 1360, height: 900 } });
-  context.setDefaultTimeout(30_000);
+  context.setDefaultTimeout(TIMEOUT);
   if (UI5_MIRROR) {
     await context.route(/^https:\/\/ui5\.sap\.com\//, async route => {
       const response = await fetch(route.request().url().replace(/^https:\/\/ui5\.sap\.com\/([\d.]+\/)?/, `${UI5_MIRROR}/`));
