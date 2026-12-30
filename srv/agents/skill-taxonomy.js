@@ -127,21 +127,25 @@ function requirementsOf(job) {
   return names.filter(name => !seen.has(normalise(name)) && seen.add(normalise(name)));
 }
 
+const closest = (skill, strength) => strength * 10 + (skill.proficiency || 0) / 10;
+
 /**
- * Line up a worker's skills with a job's requirements.
+ * Line up a worker's skills with a job's requirements, using the best skill
+ * for each one.
  *
  * @param {Array<{name: string, type?: string, proficiency?: number}>} workerSkills
  * @param {object} job
+ * @param {(skill: object, strength: number) => number} [worth] - What makes a
+ *   skill the best one. By default the closest link, then the highest proficiency.
  * @returns {Array<{requirement: string, strength: number, skill: object|null}>}
  */
-function matchRequirements(workerSkills, job) {
+function matchRequirements(workerSkills, job, worth = closest) {
   return requirementsOf(job).map(requirement => {
     let best = { requirement, strength: 0, skill: null };
     for (const skill of workerSkills) {
       const strength = skillMeets(skill.name, requirement);
-      const better = strength > best.strength
-        || (strength > 0 && strength === best.strength && (skill.proficiency || 0) > (best.skill.proficiency || 0));
-      if (better) best = { requirement, strength, skill };
+      if (strength === 0) continue;
+      if (!best.skill || worth(skill, strength) > worth(best.skill, best.strength)) best = { requirement, strength, skill };
     }
     return best;
   });

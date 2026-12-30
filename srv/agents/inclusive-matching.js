@@ -24,16 +24,18 @@ const TYPE_WEIGHT = { formal: 1, transferable: 0.95, informal: 0.85 };
 /**
  * AI Integration Point — computeInclusiveScore
  *
- * Up to 90 points for the share of the job's requirements the worker covers,
- * with any kind of skill, plus up to 10 for proficiency in those skills.
+ * Each requirement the worker covers, with any kind of skill, is worth up to 90
+ * points plus up to 10 for proficiency. The score is the average over all
+ * requirements, each met by the skill that is worth most. Both parts matter: they
+ * are why one more skill can raise the score but never lower it.
  * `traditionalScore` is what the same worker gets when only formal skills
  * count, which is what a keyword filter on a CV would see.
  */
 async function computeInclusiveScore(workerSkills, job) {
-  const requirements = matchRequirements(workerSkills, job);
+  const requirements = matchRequirements(workerSkills, job, pointsFor);
   const met = requirements.filter(r => r.skill);
   const score = scoreOf(requirements);
-  const traditionalScore = scoreOf(matchRequirements(workerSkills.filter(s => s.type === 'formal'), job));
+  const traditionalScore = scoreOf(matchRequirements(workerSkills.filter(s => s.type === 'formal'), job, pointsFor));
 
   const matchedDetails = met.map(r => ({
     name: r.skill.name,
@@ -66,12 +68,15 @@ async function computeInclusiveScore(workerSkills, job) {
   return { score, traditionalScore, rationale, biasFlags, matchedDetails, missing };
 }
 
+/** What a skill is worth for one requirement, out of 100. */
+function pointsFor(skill, strength) {
+  return strength * (TYPE_WEIGHT[skill.type] ?? 1) * 90 + (skill.proficiency || 3) * 2;
+}
+
 function scoreOf(requirements) {
-  const met = requirements.filter(r => r.skill);
-  if (met.length === 0) return 0;
-  const coverage = met.reduce((sum, r) => sum + r.strength * (TYPE_WEIGHT[r.skill.type] ?? 1), 0) / requirements.length;
-  const proficiency = met.reduce((sum, r) => sum + (r.skill.proficiency || 3), 0) / met.length;
-  return Math.min(100, Math.round(coverage * 90 + proficiency * 2));
+  if (requirements.length === 0) return 0;
+  const points = requirements.reduce((sum, r) => sum + (r.skill ? pointsFor(r.skill, r.strength) : 0), 0);
+  return Math.min(100, Math.round(points / requirements.length));
 }
 
 /**
@@ -130,9 +135,10 @@ async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
   // Sort by score descending
   matches.sort((a, b) => b.score - a.score);
 
-  // 4. Create/update applications for top matches. An inactive worker has not
+  // 4. Refresh the score of existing applications, also when it went down, and
+  // create applications for good matches. An inactive worker has not
   // agreed to be put forward, so nothing is created for them.
-  for (const match of matches.filter(m => m.score >= 40)) {
+  for (const match of matches) {
     const existing = await SELECT.one.from(Applications)
       .where({ job_ID: match.jobID, worker_ID: workerID });
     if (existing) {
@@ -140,7 +146,7 @@ async function execute({ workerID, jobID, db, marketIntelligenceOutput }) {
       if (existing.matchScore !== match.score) {
         await UPDATE(Applications).set({ matchScore: match.score }).where({ ID: existing.ID });
       }
-    } else if (worker?.status === 'active') {
+    } else if (match.score >= 40 && worker?.status === 'active') {
       await INSERT.into(Applications).entries({
         ID: cds.utils.uuid(),
         applicationsID: `app-${cds.utils.uuid().substring(0, 8)}`,
