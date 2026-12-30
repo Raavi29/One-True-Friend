@@ -150,6 +150,25 @@ describe('Inclusive Matching', () => {
     assert.equal(await score(skill('Python', 'formal', 5)), 100);
   });
 
+  it('never lowers the score when a worker adds a skill', async () => {
+    const score = async (skills, requiredSkills) => (await computeInclusiveScore(skills, { title: 'x', requiredSkills })).score;
+    const cpr = skill('CPR', 'formal', 3);
+    // Both skills meet the requirement. The informal one is stronger on paper but worth fewer points.
+    assert.ok(await score([cpr, skill('Medical Support', 'informal', 4)], 'Nursing') >= await score([cpr], 'Nursing'));
+    // The same name, at a lower level
+    assert.ok(await score([skill('CPR', 'formal', 5), skill('Nursing', 'informal', 1)], 'Nursing') >= await score([skill('CPR', 'formal', 5)], 'Nursing'));
+    // A weak skill that meets one more requirement on a long list
+    const longList = ['Python', 'Welding', ...Array.from({ length: 16 }, (_, i) => `Topic ${i}`)].join(',');
+    const python = skill('Python', 'formal', 5);
+    assert.ok(await score([python, skill('Welding', 'informal', 1)], longList) >= await score([python], longList));
+  });
+
+  it('never scores a worker below what their formal skills alone give', async () => {
+    const result = await computeInclusiveScore(
+      [skill('CPR', 'formal', 3), skill('Medical Support', 'informal', 5)], { title: 'x', requiredSkills: 'Nursing' });
+    assert.ok(result.score >= result.traditionalScore, `${result.score} < ${result.traditionalScore}`);
+  });
+
   it('gives 0 when nothing matches', async () => {
     const result = await computeInclusiveScore([skill('Python')], careJob);
     assert.equal(result.score, 0);
@@ -166,6 +185,13 @@ describe('Employer Readiness', () => {
     assert.deepEqual(biasIndicators.map(b => b.type).sort(),
       ['age-bias', 'experience-inflation', 'gendered-language', 'language-bias']);
     assert.equal(readinessScore, 80 - 15 - 15 - 8 - 8);
+  });
+
+  it('reports every biased word, not only the first of its kind, and scores each kind once', async () => {
+    const audit = description => auditJobPostingForBias({ title: 'Sales', description });
+    const { biasIndicators, readinessScore } = await audit('Young, energetic people. A young team.');
+    assert.deepEqual(biasIndicators.map(b => b.matchedText), ['Young', 'energetic']);
+    assert.equal(readinessScore, (await audit('Young people.')).readinessScore);
   });
 
   it('rewards inclusive wording', async () => {

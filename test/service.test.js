@@ -118,6 +118,16 @@ describe('One True Friend service', () => {
       assert.ok(after.matchScore > matchScore);
     });
 
+    it('updates the score of an application even when the match is no longer good', async () => {
+      const app001 = async () => (await list(`Applications?$filter=applicationsID eq 'app-001'`))[0];
+      const { Jobs } = (await cds.connect.to('db')).entities('One_True_Friend_Win');
+      await run(2, 1);
+      assert.ok((await app001()).matchScore > 40);
+      await UPDATE(Jobs).set({ requiredSkills: 'Culinary Skills' }).where({ ID: job(1) });
+      await run(2, 1); // Bob Smith is a developer
+      assert.equal((await app001()).matchScore, 0);
+    });
+
     it('keeps going when an agent breaks, reports the failure, and recovers on a re-run', async t => {
       const broken = t.mock.method(skillsDiscovery, 'execute', async () => { throw new Error('model offline'); });
       const result = await run(2, 1);
@@ -170,7 +180,7 @@ describe('One True Friend service', () => {
       assert.match(await compliance(), /BIAS-001/);
 
       const flags = await list(`BiasFlags?$filter=job_ID eq ${job(6)}`);
-      assert.equal(flags.length, 4);
+      assert.equal(flags.length, 5);
       const decide = (flag, name, note) =>
         POST(`${SRV}/BiasFlags(${flag.ID})/one_True_Friend_WinSrv.${name}`, { note });
       assert.equal((await decide(flags[0], 'dismissFlag')).status, 400);
@@ -180,7 +190,7 @@ describe('One True Friend service', () => {
       }
 
       assert.doesNotMatch(await compliance(), /BIAS-001/);
-      assert.equal((await list(`BiasFlags?$filter=job_ID eq ${job(6)}`)).length, 4, 'decided flags stay, none are raised again');
+      assert.equal((await list(`BiasFlags?$filter=job_ID eq ${job(6)}`)).length, 5, 'decided flags stay, none are raised again');
     });
   });
 

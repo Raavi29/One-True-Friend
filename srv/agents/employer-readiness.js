@@ -39,23 +39,27 @@ const BIAS_PATTERNS = [
   { pattern: /\b(clean\s*criminal|background\s*check\s*required)\b/i, type: 'barrier-to-entry', severity: 'medium', suggestion: 'Consider if this is legally required and essential for the role' },
 ];
 
+const PENALTY = { high: 15, medium: 8, low: 3 };
+
 /**
  * AI Integration Point — auditJobPostingForBias
  */
 async function auditJobPostingForBias(job) {
   const fullText = `${job.title || ''} ${job.description || ''} ${job.requiredSkills || ''}`;
   const indicators = [];
+  let penalty = 0; // once per kind of wording, however often it comes up
 
   for (const bp of BIAS_PATTERNS) {
-    const match = fullText.match(bp.pattern);
-    if (match) {
-      indicators.push({
-        type: bp.type,
-        severity: bp.severity,
-        matchedText: match[0],
-        suggestion: bp.suggestion
-      });
+    // Every different wording is its own finding. With only the first one,
+    // dismissing "young" would hide "energetic" for good.
+    const wordings = new Map();
+    for (const [text] of fullText.matchAll(new RegExp(bp.pattern, 'gi'))) {
+      if (!wordings.has(text.toLowerCase())) wordings.set(text.toLowerCase(), text);
     }
+    for (const matchedText of wordings.values()) {
+      indicators.push({ type: bp.type, severity: bp.severity, matchedText, suggestion: bp.suggestion });
+    }
+    if (wordings.size > 0) penalty += PENALTY[bp.severity];
   }
 
   // Positive signals
@@ -71,12 +75,7 @@ async function auditJobPostingForBias(job) {
   }
 
   // Compute readiness score
-  let score = 80; // start optimistic
-  for (const ind of indicators) {
-    if (ind.severity === 'high') score -= 15;
-    else if (ind.severity === 'medium') score -= 8;
-    else score -= 3;
-  }
+  let score = 80 - penalty; // start optimistic
   for (const _ of positiveSignals) score += 5;
   score = Math.max(0, Math.min(100, score));
 
